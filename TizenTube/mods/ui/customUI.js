@@ -27,6 +27,14 @@ function applyPatches() {
     try { functions = extractAssignedFunctions(source); }
     catch (_) { console.warn('[YTArk] Player controls were left unchanged: source analysis unavailable.'); return; }
 
+    // Resolve YouTube's minified method names once. They depend only on the
+    // class source, so per-instance lookups only cost time on every rebuild.
+    const names = resolveControlMethodNames(functions);
+    if (!names.settingActionGroup) {
+        console.warn('[YTArk] Player controls were left unchanged: settings button group not found.');
+        return;
+    }
+
     function YtlrPlayerActionsContainer() {
         const args = Array.prototype.slice.call(arguments);
 
@@ -67,64 +75,39 @@ function applyPatches() {
             }
         }
 
-        const settingActionGroup = functions.find(func => {
-            return func.rhs.includes('TRANSPORT_CONTROLS_BUTTON_TYPE_PLAYBACK_SETTINGS');
-        })?.left?.split('.')[1];
-
-        if (!settingActionGroup || typeof inst[settingActionGroup] !== 'function') return inst;
+        const { settingActionGroup, previousButtonName, nextButtonName, engagementActionButton } = names;
+        if (typeof inst[settingActionGroup] !== 'function') return inst;
 
         const origSettingActionGroup = inst[settingActionGroup];
         if (configRead('enableMPButton')) {
             inst[settingActionGroup] = function () {
                 const res = origSettingActionGroup.apply(this, arguments);
+                if (!Array.isArray(res)) return res;
                 const idx = res.findIndex(item => item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_PLAYBACK_SETTINGS');
                 res.find(item => item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_PIP') || res.splice(idx, 0, pipCommand);
                 return res;
             };
         }
 
-        const previousButtonName = functions.find(func => {
-            if (func.rhs.includes('skipNextButton')) {
-                const skipNextButtonIndex = func.rhs.indexOf('skipNextButton');
-                const skipPreviousButtonIndex = func.rhs.indexOf('skipPreviousButton');
-                if (skipPreviousButtonIndex > skipNextButtonIndex) {
-                    return true;
-                }
-            }
-        })?.left?.split('.')[1];
-
-        const nextButtonName = functions.find(func => {
-            if (func.rhs.includes('skipPreviousButton')) {
-                const skipNextButtonIndex = func.rhs.indexOf('skipNextButton');
-                const skipPreviousButtonIndex = func.rhs.indexOf('skipPreviousButton');
-                if (skipNextButtonIndex > skipPreviousButtonIndex) {
-                    return true;
-                }
-            }
-        })?.left?.split('.')[1];
-
-        const engagementActionButton = functions.find(func => func.rhs.includes('props.data.engagementActions'))?.left?.split('.')[1];
-
         if (engagementActionButton && typeof inst[engagementActionButton] === 'function' && configRead('enableSpeedControlsButton')) {
             const origEngagementActionButton = inst[engagementActionButton];
+            // One entry object per controls instance: a fresh object on every
+            // render makes the frontend rebuild the button and lose focus.
+            const speedEntry = {
+                type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED',
+                button: {
+                    buttonRenderer: ButtonRenderer(
+                        false,
+                        t('player.playbackSpeed.button'),
+                        'SLOW_MOTION_VIDEO',
+                        { customAction: { action: 'TT_SPEED_SETTINGS_SHOW' } }
+                    )
+                }
+            };
             inst[engagementActionButton] = function () {
                 const res = origEngagementActionButton.apply(this, arguments);
-                res.find(item => item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED') || res.push({
-                    type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED',
-                    button: {
-                        buttonRenderer: ButtonRenderer(
-                            false,
-                            t('player.playbackSpeed.button'),
-                            'SLOW_MOTION_VIDEO',
-                            {
-                                customAction:
-                                {
-                                    action: 'TT_SPEED_SETTINGS_SHOW',
-                                }
-                            }
-                        )
-                    }
-                });
+                if (!Array.isArray(res)) return res;
+                res.find(item => item && item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED') || res.push(speedEntry);
                 return res;
             }
         }
@@ -133,6 +116,7 @@ function applyPatches() {
             const origEngagementActionButton = inst[engagementActionButton];
             inst[engagementActionButton] = function () {
                 const res = origEngagementActionButton.apply(this, arguments);
+                if (!Array.isArray(res)) return res;
                 const superThanksFiltered = res.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_SUPER_THANKS');
                 const shoppingFiltered = superThanksFiltered.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_SHOPPING');
                 return shoppingFiltered;
@@ -143,40 +127,21 @@ function applyPatches() {
             const origEngagementActionButton = inst[engagementActionButton];
             inst[engagementActionButton] = function () {
                 const res = origEngagementActionButton.apply(this, arguments);
+                if (!Array.isArray(res)) return res;
                 const superThanksFiltered = res.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_YOUCHAT_BUTTON');
                 const shoppingFiltered = superThanksFiltered.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_YOUCHAT_BUTTON');
                 return shoppingFiltered;
             }
         }
 
-        if (configRead('enablePreviousNextButtons')) {
-            if (!previousButtonName || !nextButtonName) return inst;
-            inst[previousButtonName] = function () {
-                return ButtonRenderer(
-                    false,
-                    t('player.previous'),
-                    'SKIP_PREVIOUS',
-                    {
-                        signalAction: {
-                            signal: 'PLAYER_PLAY_PREVIOUS'
-                        }
-                    }
-                )
-            }
-
-            inst[nextButtonName] = function () {
-                return ButtonRenderer(
-                    false,
-                    t('player.next'),
-                    'SKIP_NEXT',
-                    {
-                        signalAction: {
-                            signal: 'PLAYER_PLAY_NEXT'
-                        }
-                    }
-                )
-            }
-
+        if (configRead('enablePreviousNextButtons') && previousButtonName && nextButtonName
+            && typeof inst[previousButtonName] === 'function' && typeof inst[nextButtonName] === 'function') {
+            const previousButton = ButtonRenderer(false, t('player.previous'), 'SKIP_PREVIOUS',
+                { signalAction: { signal: 'PLAYER_PLAY_PREVIOUS' } });
+            const nextButton = ButtonRenderer(false, t('player.next'), 'SKIP_NEXT',
+                { signalAction: { signal: 'PLAYER_PLAY_NEXT' } });
+            inst[previousButtonName] = function () { return previousButton; };
+            inst[nextButtonName] = function () { return nextButton; };
         }
 
         return inst;
@@ -188,6 +153,33 @@ function applyPatches() {
     }
 }
 
+
+/**
+ * Find the minified method names of YouTube's transport-controls class, using
+ * the same first-match heuristics as before. Exported for tests. Previous/Next
+ * are dropped when both heuristics resolve to the same method, because
+ * replacing one method with two buttons breaks the control row's focus order.
+ */
+export function resolveControlMethodNames(functions) {
+    const list = Array.isArray(functions) ? functions : [];
+    const rhsOf = func => (func && typeof func.rhs === 'string' ? func.rhs : '');
+    const nameOf = func => {
+        const name = func && typeof func.left === 'string' ? func.left.split('.')[1] : null;
+        return name || null;
+    };
+    const first = test => nameOf(list.find(func => test(rhsOf(func))));
+    const settingActionGroup = first(rhs => rhs.includes('TRANSPORT_CONTROLS_BUTTON_TYPE_PLAYBACK_SETTINGS'));
+    let previousButtonName = first(rhs => rhs.includes('skipNextButton') && rhs.includes('skipPreviousButton')
+        && rhs.indexOf('skipPreviousButton') > rhs.indexOf('skipNextButton'));
+    let nextButtonName = first(rhs => rhs.includes('skipNextButton') && rhs.includes('skipPreviousButton')
+        && rhs.indexOf('skipNextButton') > rhs.indexOf('skipPreviousButton'));
+    if (previousButtonName && previousButtonName === nextButtonName) {
+        previousButtonName = null;
+        nextButtonName = null;
+    }
+    const engagementActionButton = first(rhs => rhs.includes('props.data.engagementActions'));
+    return { settingActionGroup, previousButtonName, nextButtonName, engagementActionButton };
+}
 
 if (document.readyState === 'complete' || document.readyState === 'interactive') {
     applyPatches();
