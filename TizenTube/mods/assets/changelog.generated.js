@@ -4,25 +4,27 @@ export const YTARK_CHANGELOG = {
   "schema": 1,
   "source": "CHANGELOG.md",
   "summaryFallback": "No short highlights available for this version.",
-  "sourceSha256": "3b2bcf0f6248a21ffd441ace8ac402392b364a2ce6909dc13aa3f31326e07662",
+  "sourceSha256": "36e650c8cbe4ae260ab78a1c11ebf4412b244e8c558207b681e5c85196d5bf53",
   "entries": [
     {
-      "version": "4.5.0",
-      "display": "4.5",
+      "version": "4.5.1",
+      "display": "4.5.1",
       "status": "unreleased",
       "date": null,
       "publishedAt": null,
-      "tag": "v4.5.0",
-      "versionCode": 4050000,
-      "scriptTag": "s49",
-      "title": "YTArk 4.5",
+      "tag": "v4.5.1",
+      "versionCode": 4050100,
+      "scriptTag": "s50",
+      "title": "YTArk 4.5.1",
       "releaseUrl": null,
-      "facts": "Not yet published. Candidate tag v4.5.0 · versionCode 4050000 · userscript s49 · TizenTubeCobalt v2.0.3.",
-      "summary": "Clearer Liquid Glass, unchanged TV geometry.",
+      "facts": "Not yet published. Candidate tag v4.5.1 · versionCode 4050100 · userscript s50 · TizenTubeCobalt v2.0.3.",
+      "summary": "Who's watching on every launch, steadier player buttons, clearer Liquid Glass.",
       "sections": [
         {
           "heading": "Fixed",
           "items": [
+            "Who's watching shows on every launch when On. Since 3.9.0 the On setting only stopped suppressing YouTube's profile picker, so YouTube's own timer decided when it appeared. On now marks the automatic profile prompts as due at startup and again when the app is hidden. Off still suppresses them, and manual account switching is unchanged.",
+            "Player buttons keep remote focus while paused. YTArk's Previous/Next and Speed buttons were rebuilt as new objects on every redraw of the player controls. They are now built once per controls instance, YouTube's internal method names are found once at startup, and an unexpected frontend shape leaves the native controls untouched.",
             "Settings panels reduce text bleed-through. Bounded panels use a more opaque glass surface and supported backdrop blur, making the underlying page less likely to appear as duplicate text. Fullscreen overlay hosts are never painted.",
             "Glass decoration preserves native dimensions. Edge highlights use inset shadows rather than borders; the implementation does not add padding, margins, width, height or box-sizing overrides.",
             "OLED Black and Glass compose cleanly. Combined mode keeps bounded panels near true black, while disabling either option restores the original inline styles."
@@ -46,6 +48,7 @@ export const YTARK_CHANGELOG = {
         {
           "heading": "Known limitations",
           "items": [
+            "Who's watching and player-button focus fixes are not yet confirmed on a physical Google TV.",
             "The Settings double-text report and final tab/player appearance still require physical Google TV confirmation. Physical Google TV appearance and performance remain UNVERIFIED pending device testing; no device-level fix or performance gain is claimed.",
             "Player transport buttons are deliberately not repainted: their native focus and readability states remain intact. Glass is applied to bounded player popup/side panels only."
           ]
@@ -1212,6 +1215,7 @@ export const YTARK_CHANGELOG = {
     {
       "title": "Unpublished drafts and other tags",
       "items": [
+        "4.5.0 / v4.5.0 / versionCode 4050000 / userscript s49 was built and published by the pipeline on 2026-11-04 and is no longer on the releases page or tag list. Its Liquid Glass changes ship in 4.5.1, which uses new identifiers (v4.5.1, 4050100, s50) so no earlier tag or asset is reused.",
         "2.9.0 / v2.9.0 / versionCode 2090000 / userscript s28 was an unpublished draft in the source tree, never a published Android release. Its two publication attempts (the 2.9 settings work and the separate 2.9.1 updater work, whose draft metadata used versionCode 2090100 and userscript s29) both failed in the userscript build step before repacking, so neither produced an APK, an Actions artefact, a tag or a release. Both lines were folded back into the single 2.9 release recorded above, which reuses the still-unused 2090000 code and the still-unused s28 revision; no published tag, asset or APK was moved, relabeled or overwritten.",
         "v2.2.0-probeJ and v2.2.0-probeK are draft releases without assets, created on 2026-10-11 while diagnosing the 2.2 publication pipeline. They were never published and are not versions.",
         "s5 to s13 are userscript tags pushed on 2026-10-09 while the first build pipeline was set up; no published APK used them. Each later sNN tag belongs to the release that lists it above.",

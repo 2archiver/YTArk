@@ -1,5 +1,5 @@
-Clearer glass and lighter playback appearance.
+Who's watching on every launch, steadier player buttons, clearer Liquid Glass.
 
-- Glass stays inside the menu.
-- OLED clears native gradients.
-- Playback avoids live blur.
+- Who's watching shows on every launch when On.
+- Player buttons keep remote focus while paused.
+- Settings panels reduce text bleed-through.
