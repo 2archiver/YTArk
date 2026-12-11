@@ -160,7 +160,7 @@ function applyPatches() {
  * are dropped when both heuristics resolve to the same method, because
  * replacing one method with two buttons breaks the control row's focus order.
  */
-export function resolveControlMethodNames(functions) {
+function resolveControlMethodNames(functions) {
     const list = Array.isArray(functions) ? functions : [];
     const rhsOf = func => (func && typeof func.rhs === 'string' ? func.rhs : '');
     const nameOf = func => {
