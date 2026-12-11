@@ -100,6 +100,29 @@ export function applyAutomaticProfilePickerPolicy(recurringActions, enabled, pre
     return { changed, markerChanged: true, marker: null };
 }
 
+/**
+ * On means "show the automatic profile picker on every launch", as the old
+ * permanentlyEnableWhoIsWatchingMenu control did before 3.9.0. YouTube TV
+ * throttles these recurring actions by `lastFired`; marking them due (0)
+ * lets the next start show the picker. Suppressed (Off) entries and actions
+ * YouTube has not created are never touched, and no account data is read.
+ */
+export function markAutomaticProfilePickerDue(recurringActions) {
+    const actions = recurringActions?.data?.data;
+    if (!isRecord(actions)) return false;
+    let changed = false;
+    for (const name of LEGACY_SCHEDULED_ACTIONS) {
+        const action = actions[name];
+        if (!isRecord(action)) continue;
+        if (!Object.prototype.hasOwnProperty.call(action, 'lastFired')) continue;
+        if (Number(action.lastFired) === SUPPRESSED_LAST_FIRED) continue;
+        if (!isSafeTimestamp(action.lastFired) || Number(action.lastFired) === 0) continue;
+        action.lastFired = 0;
+        changed = true;
+    }
+    return changed;
+}
+
 function browserStorage() {
     try { return typeof localStorage !== 'undefined' ? localStorage : null; }
     catch (_) { return null; }
@@ -132,6 +155,7 @@ function syncAutomaticProfilePicker(enabled, storage = browserStorage()) {
         if (!recurringActions?.data?.data) return;
         const prior = readJson(storage, SUPPRESSION_STATE_KEY);
         const result = applyAutomaticProfilePickerPolicy(recurringActions, enabled === true, prior);
+        if (enabled === true && markAutomaticProfilePickerDue(recurringActions)) result.changed = true;
         if (!result.changed && !result.markerChanged) return;
         if (!enabled && result.markerChanged && result.marker) {
             // Save restoration metadata first. If the following scheduler write
@@ -156,3 +180,18 @@ configChangeEmitter.addEventListener('configChange', (event) => {
     }
 });
 syncAutomaticProfilePicker(configRead('showAutomaticProfilePicker') === true, storage);
+
+// YouTube records lastFired = now when the picker shows (or is skipped) and may
+// persist that after YTArk's startup write. Re-mark it due when the app is
+// hidden or closed so the next cold start still shows "Who's watching".
+function rearmForNextLaunch() {
+    if (configRead('showAutomaticProfilePicker') === true) syncAutomaticProfilePicker(true, storage);
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', rearmForNextLaunch);
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') rearmForNextLaunch();
+    });
+}
