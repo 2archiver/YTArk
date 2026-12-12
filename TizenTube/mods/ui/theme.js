@@ -15,15 +15,19 @@
  */
 
 import { createLiveAppearance } from './liveAppearance.js';
+import { createGlassLens } from './glassLens.js';
 import { configRead, configChangeEmitter } from '../config.js';
-import { ROOT_CLASSES, buildAppearanceCss } from './appearanceStyles.js';
+import { CLARITY_CLASSES, ROOT_CLASSES, buildAppearanceCss } from './appearanceStyles.js';
+import { clarityOf } from './glassTokens.js';
 
 const STYLE_ATTRIBUTE = 'data-ytark-managed-theme';
 const STYLE_SELECTOR = `style[${STYLE_ATTRIBUTE}="true"]`;
-const WATCHED_KEYS = ['removePlayerScrim', 'hidePlayerWatermark', 'oledBlack', 'liquidGlass'];
+const WATCHED_KEYS = ['removePlayerScrim', 'hidePlayerWatermark', 'oledBlack', 'liquidGlass',
+  'liquidGlassClarity', 'liquidGlassMotion', 'liquidGlassPlayerDock', 'liquidGlassBlur'];
 const STATIC_CSS = buildAppearanceCss();
 
 let live = null;
+let lens = null;
 let managedStyle = null;
 let rootObserver = null;
 let headObserver = null;
@@ -90,8 +94,16 @@ function setClass(element, name, enabled) {
 
 /** Desired root classes for the current configuration. */
 export function desiredRootClasses() {
+  const glass = configRead('liquidGlass') === true;
+  const clarity = clarityOf(configRead('liquidGlassClarity'));
+  const clarityClasses = {};
+  for (const [level, name] of Object.entries(CLARITY_CLASSES)) clarityClasses[name] = glass && level === clarity;
   return {
-    [ROOT_CLASSES.glass]: configRead('liquidGlass') === true,
+    [ROOT_CLASSES.glass]: glass,
+    ...clarityClasses,
+    [ROOT_CLASSES.motion]: glass && configRead('liquidGlassMotion') !== false,
+    [ROOT_CLASSES.dock]: glass && configRead('liquidGlassPlayerDock') !== false,
+    [ROOT_CLASSES.blur]: glass && configRead('liquidGlassBlur') !== false,
     [ROOT_CLASSES.oled]: configRead('oledBlack') === true,
     [ROOT_CLASSES.noScrim]: configRead('removePlayerScrim') === true,
     [ROOT_CLASSES.hideWatermark]: configRead('hidePlayerWatermark') === true,
@@ -172,6 +184,8 @@ export function updateStyle() {
   if (!live) live = createLiveAppearance({ documentObject:d, windowObject:typeof window !== 'undefined' ? window : null, read:configRead });
   live.start();
   live.apply();
+  if (!lens) lens = createGlassLens({ documentObject:d, windowObject:typeof window !== 'undefined' ? window : null, read:configRead });
+  lens.sync();
   watchRoot(d);
   watchHead(d);
 }
@@ -185,6 +199,8 @@ function onConfigChange(event) {
 export function resetThemeForTests() {
   if (live) live.destroy();
   live = null;
+  if (lens) lens.destroy();
+  lens = null;
   if (rootObserver) rootObserver.disconnect();
   rootObserver = null;
   if (headObserver) headObserver.disconnect();
@@ -211,7 +227,7 @@ export function themeStatus(d = doc()) {
   }
   const root = d && d.documentElement;
   return {
-    live: live ? live.status() : null,
+    live: live ? { ...live.status(), ...(lens ? lens.status() : {}) } : null,
     stylePresent: present,
     cssLength,
     restorations: styleRestorations,

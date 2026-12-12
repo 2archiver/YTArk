@@ -1,3 +1,8 @@
+import {
+  GLASS_RIM, GLASS_SHEEN, GLASS_TEXT_SHADOW, SELECTED_TAB_FILL, SELECTED_TAB_RIM, SELECTED_TAB_SHEEN,
+  TAB_RIM, clarityOf, glassBackdrop, glassTint,
+} from './glassTokens.js';
+
 /** Live TV components keep semantic element names even when CSS classes are
  * obfuscated. Inline fallbacks avoid depending on a conditional CSS parser.
  * No media, artwork, fullscreen overlay stage or arbitrary descendants are painted. */
@@ -12,9 +17,14 @@ export const LIVE_GLASS = [
   '[role="tablist"]', '[role="tablist"] > [role="tab"]', '[role="tab"][aria-selected="true"]',
 ];
 const PANEL_HEADER = 'ytlr-overlay-panel-header-renderer';
-const INTEREST = [...LIVE_OLED, ...LIVE_GLASS, PANEL_HEADER].join(',');
+/** Player progress bar: its top edge places the glass pause dock. */
+export const PROGRESS_BAR = 'ytlr-progress-bar, ytlr-redux-connect-ytlr-progress-bar';
+const INTEREST = [...LIVE_OLED, ...LIVE_GLASS, PANEL_HEADER, PROGRESS_BAR].join(',');
+/** Marks nodes YTArk painted as glass, so the focus lens knows its scope. */
+export const GLASS_ATTRIBUTE = 'data-ytark-glass';
+const DOCK_VARIABLE = '--ytark-dock-top';
 const ORIGINAL_ATTRIBUTE = 'data-ytark-appearance-original';
-const SAFE_PROPERTY = /^(?:background-(?:color|image)|box-sizing|backdrop-filter|box-shadow|border-(?:(?:top|right|bottom|left)-(?:color|width|style)|(?:top-left|top-right|bottom-left|bottom-right)-radius))$/;
+const SAFE_PROPERTY = /^(?:background-(?:color|image)|box-sizing|backdrop-filter|box-shadow|text-shadow|border-(?:(?:top|right|bottom|left)-(?:color|width|style)|(?:top-left|top-right|bottom-left|bottom-right)-radius))$/;
 const MEDIA = 'video, img, canvas, svg, ytlr-thumbnail-details, .caption-window, .captions-text';
 export function createLiveAppearance({ documentObject, read, windowObject = null } = {}) {
   const d = documentObject;
@@ -29,7 +39,8 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
   let applying = false;
   let mediaQuery = null;
   const onTransparencyChange = () => queue(true);
-  let counts = { oled:0, glass:0, blur:false };
+  let counts = { oled:0, glass:0, blur:false, dock:false };
+  let dockTop = null;
   const enabled = () => read('oledBlack') === true || read('liquidGlass') === true;
   function remember(node, key) {
     if (!originals.has(node)) {
@@ -68,6 +79,7 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
     }
     originals.delete(node);
     node.removeAttribute?.(ORIGINAL_ATTRIBUTE);
+    node.removeAttribute?.(GLASS_ATTRIBUTE);
   }
   function nodes(selector) { try { return Array.from(d.querySelectorAll(selector)); } catch (_) { return []; } }
   function blurSupported() { try { return !!w?.CSS?.supports?.('backdrop-filter', 'blur(4px)'); } catch (_) { return false; } }
@@ -97,13 +109,34 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
     }
     return [...panels];
   }
+  /** Top edge of the pause dock: a little above the live progress bar, so the
+   * title and channel line sit on the glass too. Stays at the CSS default when
+   * no progress bar is measurable. Written on <html> only, never the player. */
+  function placeDock(watch) {
+    const root = d && d.documentElement;
+    let top = null;
+    if (watch && read('liquidGlass') === true && read('liquidGlassPlayerDock') !== false) {
+      const height = w?.innerHeight || root?.clientHeight || 0;
+      const bar = nodes(PROGRESS_BAR).map(node => node.getBoundingClientRect?.()).find(rect => rect && rect.width > 0 && rect.height > 0);
+      if (bar && height && bar.top > height * 0.4 && bar.top < height * 0.95) {
+        const percent = Math.round(Math.min(0.8, Math.max(0.35, (bar.top - height * 0.15) / height)) * 1000) / 10;
+        top = `${percent}%`;
+      }
+    }
+    counts.dock = watch && read('liquidGlass') === true && read('liquidGlassPlayerDock') !== false;
+    if (top === dockTop || !root?.style) return;
+    dockTop = top;
+    if (top) root.style.setProperty(DOCK_VARIABLE, top);
+    else root.style.removeProperty(DOCK_VARIABLE);
+  }
   function apply() {
     if (!d || !d.body || applying) return;
     applying = true;
     try {
       for (const node of [...originals.keys()]) restore(node);
-      counts = { oled:0, glass:0, blur:blurSupported() };
+      counts = { oled:0, glass:0, blur:blurSupported(), dock:false };
       if (!enabled()) {
+        placeDock(false);
         if (observer) observer.disconnect();
         observer=null; routeObserver?.disconnect(); routeObserver=null; running=false;
         mediaQuery?.removeEventListener?.('change', onTransparencyChange);
@@ -126,42 +159,46 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
       }
       if (read('liquidGlass') === true) {
         let reduce = false;
-        try { reduce = w?.matchMedia?.('(prefers-reduced-transparency: reduce), (prefers-reduced-motion: reduce)').matches === true; } catch (_) { /* unavailable */ }
+        try { reduce = w?.matchMedia?.('(prefers-reduced-transparency: reduce)').matches === true; } catch (_) { /* unavailable */ }
+        const oled = read('oledBlack') === true;
+        const clarity = clarityOf(read('liquidGlassClarity'));
+        const blurAllowed = counts.blur && !reduce && read('liquidGlassBlur') !== false;
+        counts.blur = blurAllowed;
         for (const node of [...nodes(LIVE_GLASS.join(',')), ...panels]) {
           const panel = panels.includes(node) || node.matches?.('.ytLrDialogRenderer');
-          const oled = read('oledBlack') === true;
-          // A translucent panel over sharp text creates the reported double-text
-          // effect. Keep enough opacity to occlude the page beneath it, then use
-          // a restrained blur only where the browser actually supports it.
           const tabList = node.matches?.('[role="tablist"]');
           const tab = node.matches?.('[role="tab"]');
           const selectedTab = tab && node.getAttribute?.('aria-selected') === 'true';
-          const values = {
-            'background-color': tab && !selectedTab
-              ? 'transparent'
-              : tab ? 'rgba(255, 255, 255, 0.16)'
-                : reduce ? (oled ? 'rgb(0, 0, 0)' : 'rgb(20, 24, 32)')
-                  : (oled ? 'rgba(0, 0, 0, 0.94)' : 'rgba(18, 22, 30, 0.92)'),
-            'background-image': tab && !selectedTab
-              ? 'none'
-              : reduce ? 'none'
-                : 'linear-gradient(145deg, rgba(255, 255, 255, 0.19), rgba(255, 255, 255, 0.055) 48%, rgba(255, 255, 255, 0.025))',
-          };
-          if (tabList) values['box-shadow'] = 'inset 0 0 0 1px rgba(255, 255, 255, 0.16)';
-          else if (tab && !selectedTab) values['box-shadow'] = 'none';
-          else if (tab) values['box-shadow'] = 'inset 0 0 0 1px rgba(255, 255, 255, 0.24)';
-          // Decorative edge is an inset shadow, not a CSS border: it cannot
-          // consume layout space or change the dimensions of the native panel.
-          values['box-shadow']='inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 0.5rem 1.5rem rgba(0, 0, 0, 0.22)';
-          // Full-height menus and the guide never blur the underlying page.
-          // During playback even small surfaces use the static clear tint.
           const small = node.matches?.('ytlr-search-bar ytlr-text-box, yt-overlay-toast-renderer');
-          values['backdrop-filter'] = counts.blur && !reduce && !watch && (panel || small)
-            ? (panel ? 'blur(10px)' : 'blur(6px)') : 'none';
+          // Real see-through glass: a light dark tint over a blurred, more
+          // saturated backdrop. On the watch page the quality notice and the
+          // player menus stay clear too (4.5.1 made them 92% opaque, which is
+          // the reported "no transparency"); a text shadow keeps them legible
+          // over bright video. Without blur the tint is stronger instead, so
+          // sharp text underneath cannot read as a double image.
+          let values;
+          if (tab && !selectedTab) {
+            values = { 'background-color':'transparent', 'background-image':'none', 'box-shadow':'none' };
+          } else if (tab) {
+            values = { 'background-color':SELECTED_TAB_FILL, 'background-image':SELECTED_TAB_SHEEN, 'box-shadow':SELECTED_TAB_RIM };
+          } else if (reduce) {
+            values = { 'background-color':oled ? 'rgb(0, 0, 0)' : 'rgb(20, 24, 32)', 'background-image':'none', 'box-shadow':GLASS_RIM };
+          } else {
+            const overVideo = watch && (panel || small);
+            values = {
+              'background-color':glassTint({ clarity, oled, blur:blurAllowed, watch:overVideo, small }),
+              'background-image':GLASS_SHEEN,
+              'box-shadow':tabList ? TAB_RIM : GLASS_RIM,
+            };
+            if (overVideo) values['text-shadow'] = GLASS_TEXT_SHADOW;
+          }
+          values['backdrop-filter'] = blurAllowed && !tab ? glassBackdrop(clarity, { small: small || tabList }) : 'none';
           paint(node, values);
+          if (!tab) node.setAttribute?.(GLASS_ATTRIBUTE, 'true');
           counts.glass += 1;
         }
       }
+      placeDock(watch);
     } finally { applying = false; }
   }
   function queue(needsFull) {
@@ -220,6 +257,7 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
       timer=null;
     }
     for (const node of [...originals.keys()]) restore(node);
+    placeDock(false);
     full=false;
   }
   return { apply, start, status, destroy };

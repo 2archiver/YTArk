@@ -187,6 +187,11 @@ const defaultConfig = {
   // 4.4 uses new keys: the broken pre-3.0 uiTheme is never resurrected.
   oledBlack: false,
   liquidGlass: false,
+  // 4.6 Liquid Glass tuning; each only matters while liquidGlass is on.
+  liquidGlassClarity: 'balanced',
+  liquidGlassMotion: true,
+  liquidGlassPlayerDock: true,
+  liquidGlassBlur: true,
   showQualityNotice: true,
   enableCaptionFallback: false,
   preferredAudioLanguage: 'en',
@@ -279,6 +284,9 @@ const SANITIZERS = {
   },
   launchToOnStartup(value) {
     return value === null || isSafeStartupDestination(value) ? value : null;
+  },
+  liquidGlassClarity(value, fallback) {
+    return ['clear', 'balanced', 'frosted'].includes(value) ? value : fallback;
   },
   ytSettingsLayout(value) {
     return sanitizeLayout(value);

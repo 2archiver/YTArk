@@ -46,7 +46,10 @@ describe('appearance stylesheet', () => {
     assert.doesNotMatch(css, /#container\s*\{[^}]*background-color:\s*#/i,
       'no content-root colour rule');
     assert.doesNotMatch(css, /background-color:\s*#[0-9a-f]{3,8}/i, 'no custom hex colour paint');
-    assert.doesNotMatch(css, /(?:^|[;{]\s*)filter\s*:|mix-blend|opacity\s*:/im,
+    // YTArk's own focus-lens element fades with opacity; nothing YouTube renders does.
+    const pageCss = css.replace(styles.buildLensCss(), '');
+    assert.ok(pageCss.length < css.length, 'the lens rules are part of the sheet');
+    assert.doesNotMatch(pageCss, /(?:^|[;{]\s*)filter\s*:|mix-blend|opacity\s*:/im,
       'no filters, tints or opacity changes');
   });
 
@@ -100,7 +103,7 @@ describe('appearance stylesheet', () => {
         }
       }
     }
-    assert.doesNotMatch(css, /(?:^|[;{]\s*)filter\s*:|mix-blend|opacity\s*:/im);
+    assert.doesNotMatch(css.replace(styles.buildLensCss(), ''), /(?:^|[;{]\s*)filter\s*:|mix-blend|opacity\s*:/im);
   });
 
   it('restores its own classes when the frontend rewrites <html class>', () => {
@@ -300,6 +303,31 @@ describe('4.5 optional OLED Black and Liquid Glass', () => {
     assert.equal(configKeys().includes('uiTheme'), false);
     assert.equal(registry.findNode(registry.buildSettingsTree(), 'appearance.oledBlack').key, 'oledBlack');
     assert.equal(registry.findNode(registry.buildSettingsTree(), 'appearance.liquidGlass').key, 'liquidGlass');
+  });
+  it('4.6 glass tuning settings default on/Balanced, depend on Liquid Glass and drive root classes', () => {
+    assert.equal(configRead('liquidGlassClarity'), 'balanced');
+    for (const key of ['liquidGlassMotion', 'liquidGlassPlayerDock', 'liquidGlassBlur']) assert.equal(configRead(key), true);
+    const tree = registry.buildSettingsTree();
+    for (const [id, key] of [['appearance.glassClarity', 'liquidGlassClarity'], ['appearance.glassMotion', 'liquidGlassMotion'],
+      ['appearance.glassDock', 'liquidGlassPlayerDock'], ['appearance.glassBlur', 'liquidGlassBlur']]) {
+      const node = registry.findNode(tree, id);
+      assert.equal(node.key, key);
+      assert.equal(node.dependsOn.key, 'liquidGlass');
+    }
+    configWrite('liquidGlassClarity', 'shiny');
+    assert.equal(configRead('liquidGlassClarity'), 'balanced', 'unknown clarity falls back');
+    theme.resetThemeForTests(); theme.updateStyle();
+    configWrite('liquidGlass', true); configWrite('liquidGlassClarity', 'clear');
+    assert.ok(has(styles.CLARITY_CLASSES.clear));
+    assert.equal(has(styles.CLARITY_CLASSES.balanced), false);
+    assert.ok(has(styles.ROOT_CLASSES.motion) && has(styles.ROOT_CLASSES.dock) && has(styles.ROOT_CLASSES.blur));
+    configWrite('liquidGlassPlayerDock', false);
+    assert.equal(has(styles.ROOT_CLASSES.dock), false);
+    configWrite('liquidGlass', false);
+    for (const name of [...Object.values(styles.CLARITY_CLASSES), styles.ROOT_CLASSES.motion, styles.ROOT_CLASSES.blur]) {
+      assert.equal(has(name), false, `${name} is dropped with Liquid Glass off`);
+    }
+    configWrite('liquidGlassPlayerDock', true); configWrite('liquidGlassClarity', 'balanced');
   });
   it('composes both modes live without duplicating styles or touching media', () => {
     theme.resetThemeForTests(); theme.updateStyle();

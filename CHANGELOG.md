@@ -22,9 +22,39 @@ Conventions:
 - Capabilities inherited from TizenTube and TizenTubeCobalt are listed under
   "Upstream base and inherited capabilities", not as YTArk additions.
 
-## [4.5.1] — Unreleased
+## [4.6.0] — Unreleased
 
-> Not yet published. Candidate tag `v4.5.1` · versionCode 4050100 · userscript `s50` · TizenTubeCobalt v2.0.3.
+> Not yet published. Candidate tag `v4.6.0` · versionCode 4060000 · userscript `s51` · TizenTubeCobalt v2.0.3.
+
+See-through Liquid Glass, a focus lens and a pause dock.
+
+### Fixed
+- **Quality notice and player menus are see-through again.** 4.5.1 painted every glass surface on the watch page at 92% opacity with blur switched off, so the quality pop-up and player menus looked like solid dark boxes. On the watch page they now use a light tint (about 34–60% depending on clarity), blur where the TV supports it, and a soft text shadow so white text stays readable over bright video.
+
+### Added
+- **Glass focus lens.** In glass menus, the guide, tabs and the paused player, a clear glass lens glides to the focused item with a spring, stretches along the direction you move (up, down, left or right), settles with a small wobble and sweeps a light sheen across. It is one YTArk-owned element that ignores the remote and the pointer; the native focus highlight underneath is unchanged. It hides when the menu closes or the player controls fade out.
+- **Glass pause dock.** While the player controls show (paused or seeking), a rounded glass panel sits behind the title, progress bar and buttons. It is drawn as a pseudo-element of the player's own control shadow, so no node is added to the player, and its top edge follows the live progress bar.
+- **Glass clarity setting** (Clear / Balanced / Frosted, default Balanced), plus switches for the focus lens, the pause dock and blur behind glass. All four only apply while Liquid Glass is on.
+
+### Changed
+- **New glass recipe.** Glass surfaces are now a light tint over a blurred, more saturated backdrop (`blur` + `saturate`), with a bright top rim, softer side and bottom rims, an inner glow and a diagonal specular sheen. Rims remain inset shadows, so native sizes and layout are unchanged.
+- **Blur wherever the TV supports it.** This includes the guide and the watch page. Turning off "Blur behind glass", or a TV without backdrop blur, switches to a stronger tint (74–90%) so sharp text underneath cannot read as a double image.
+- **Reduced transparency is respected.** With the system's reduced-transparency preference, glass becomes a solid surface and the lens is hidden; reduced motion keeps the lens but drops the stretch and sheen animations.
+
+### Validation
+- Host tests cover the see-through watch-page surfaces, clarity ordering, the no-blur fallback, reduced transparency, pause-dock placement and cleanup, lens placement, direction tracking, animation restart, scope (glass only; player only on the watch page) and hiding.
+- Release candidate CI must pass the changelog, bundle, userscript, Android updater, ARMv7 package and signing checks before publication.
+- The 4.5.1 Who's watching and paused-player button fixes were reported working on a Google TV by the project owner on 2026-12-12 (a self-report, not a recorded checklist run).
+
+### Known limitations
+- Nothing in 4.6.0 has been run on a physical Google TV yet. Look, smoothness and playback cost are UNVERIFIED.
+- This is not a 1:1 copy of Apple's Liquid Glass. Real refraction (the backdrop bending like a lens at the edges) needs an SVG displacement filter on the backdrop, which is too costly for ARMv7 TV GPUs, so the lens effect is imitated with rim light, inner glow and sheen.
+- Android Cobalt usually draws video on its own surface underneath the page. Over video, glass may only tint the picture rather than blur it; the tint levels are chosen to stay readable either way.
+- Panel detection still relies on YouTube TV's semantic element names; a player pop-up built from an unknown component may not get glass. The pause dock depends on the player's control-shadow element, and the lens on YouTube TV's focus marker.
+
+## [4.5.1] — 2026-12-11
+
+> Published 2026-12-11 09:30 UTC as [YTArk 4.5.1](https://github.com/2archiver/YTArk/releases/tag/v4.5.1) · tag `v4.5.1` · versionCode 4050100 · userscript `s50` · TizenTubeCobalt v2.0.3.
 
 Who's watching on every launch, steadier player buttons, clearer Liquid Glass.
 
