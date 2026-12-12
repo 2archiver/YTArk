@@ -10,8 +10,12 @@
  * native focus highlight underneath is left exactly as it is.
  *
  * Work happens only after a remote key or a focus event, plus a light
- * visibility check every 500 ms while the lens is showing; nothing runs while
- * it is hidden.
+ * visibility check once a second while the lens is showing; nothing runs
+ * while it is hidden.
+ *
+ * 4.6.1: moves animate transform only. When the focused item has a new size,
+ * the lens takes that size at once and starts from a scale of the old box
+ * (FLIP), so a move never relayouts or repaints the lens on a TV GPU.
  */
 
 import { LENS_CLASS } from './appearanceStyles.js';
@@ -21,6 +25,8 @@ const KEYS = new Set([37, 38, 39, 40, 13, 8, 27, 461, 10009]);
 const FOCUS_MARKERS = '.zylon-focus, .ytLrButtonFocused';
 const PLAYER_SCOPE = 'ytlr-watch-default';
 const MAX_DEPTH = 24;
+const HIDDEN_DEPTH = 12;
+const POLL_MS = 1000;
 
 function isElement(node) {
   return !!node && node.nodeType === 1;
@@ -112,7 +118,7 @@ export function createGlassLens({ documentObject, windowObject = null, read } = 
   function hiddenByAncestors(node) {
     if (!node || node.isConnected === false) return true;
     if (!w?.getComputedStyle) return false;
-    for (let current = node, depth = 0; isElement(current) && current !== d.body && depth < MAX_DEPTH; current = current.parentNode, depth += 1) {
+    for (let current = node, depth = 0; isElement(current) && current !== d.body && depth < HIDDEN_DEPTH; current = current.parentNode, depth += 1) {
       let style = null;
       try { style = w.getComputedStyle(current); } catch (_) { return false; }
       if (!style) continue;
@@ -167,10 +173,25 @@ export function createGlassLens({ documentObject, windowObject = null, read } = 
         moves += 1;
       }
     }
-    element.style.setProperty('width', `${box.width}px`);
-    element.style.setProperty('height', `${box.height}px`);
-    element.style.setProperty('border-radius', `${Math.round(radiusOf(node, rect))}px`);
-    element.style.setProperty('transform', `translate3d(${box.x}px, ${box.y}px, 0)`);
+    const radius = `${Math.round(radiusOf(node, rect))}px`;
+    const placed = `translate3d(${box.x}px, ${box.y}px, 0)`;
+    if (!firstShow && last && (last.width !== box.width || last.height !== box.height)) {
+      // FLIP: jump to the new size drawn as the old box, then glide to rest.
+      element.setAttribute('data-instant', 'true');
+      element.style.setProperty('width', `${box.width}px`);
+      element.style.setProperty('height', `${box.height}px`);
+      element.style.setProperty('border-radius', radius);
+      const sx = Math.round((last.width / box.width) * 1000) / 1000;
+      const sy = Math.round((last.height / box.height) * 1000) / 1000;
+      element.style.setProperty('transform', `translate3d(${last.x}px, ${last.y}px, 0) scale(${sx}, ${sy})`);
+      void element.offsetWidth; // commit the start state before the transition
+      element.setAttribute('data-instant', 'false');
+    } else {
+      element.style.setProperty('width', `${box.width}px`);
+      element.style.setProperty('height', `${box.height}px`);
+      element.style.setProperty('border-radius', radius);
+    }
+    element.style.setProperty('transform', placed);
     last = box;
     target = node;
     if (firstShow) {
@@ -184,7 +205,7 @@ export function createGlassLens({ documentObject, windowObject = null, read } = 
         if (!target || hiddenByAncestors(target) || !inScope(target)) { measure(); return; }
         const rectNow = target.getBoundingClientRect?.();
         if (rectNow && last && (Math.abs(rectNow.top - inflate - last.y) > 1 || Math.abs(rectNow.left - inflate - last.x) > 1)) measure();
-      }, 500);
+      }, POLL_MS);
     }
   }
 

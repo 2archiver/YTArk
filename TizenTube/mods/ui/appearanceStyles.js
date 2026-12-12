@@ -30,7 +30,7 @@ export const ROOT_CLASSES = Object.freeze({
   oled: 'ytark-oled-black',
   glass: 'ytark-liquid-glass',
   motion: 'ytark-glass-motion',
-  dock: 'ytark-glass-dock',
+  dock: 'ytark-glass-player-bar',
   blur: 'ytark-glass-blur',
   noScrim: 'ytark-no-player-scrim',
   hideWatermark: 'ytark-hide-watermark',
@@ -106,53 +106,53 @@ export const GLASS_SURFACES = Object.freeze([
   '[role="tablist"]',
 ]);
 const SMALL_GLASS_SURFACES = Object.freeze(['ytlr-search-bar ytlr-text-box', 'yt-overlay-toast-renderer', '.ytLrOverlayToastRenderer']);
-const WATCH_BODY = 'body.WEB_PAGE_TYPE_WATCH';
+/** Pages where glass sits over the video surface: tint only, never blur. */
+export const PLAYBACK_BODIES = Object.freeze(['body.WEB_PAGE_TYPE_WATCH', 'body.WEB_PAGE_TYPE_SHORTS']);
+const BROWSE_BODY = 'body:not(.WEB_PAGE_TYPE_WATCH):not(.WEB_PAGE_TYPE_SHORTS)';
 
 function clarityRules(clarity, panels) {
   const root = `html.${ROOT_CLASSES.glass}.${CLARITY_CLASSES[clarity]}`;
-  const blurRoot = `${root}.${ROOT_CLASSES.blur}`;
   const list = (prefix, selectors) => selectors.map(selector => `${prefix} ${selector}`).join(',\n');
-  const watchList = (prefix) => SMALL_GLASS_SURFACES.map(selector => `${prefix} ${WATCH_BODY} ${selector}`).join(',\n');
+  const playback = (prefix, selectors) => PLAYBACK_BODIES
+    .map(body => selectors.map(selector => `${prefix} ${body} ${selector}`).join(',\n')).join(',\n');
+  const browse = (prefix, selectors) => selectors.map(selector => `${prefix} ${BROWSE_BODY} ${selector}`).join(',\n');
   return `${list(root, panels)} {
   background-color: ${glassTint({ clarity })} !important;
 }
 ${list(`${root}.${ROOT_CLASSES.oled}`, panels)} {
   background-color: ${glassTint({ clarity, oled: true })} !important;
 }
+${list(root, SMALL_GLASS_SURFACES)} {
+  background-color: ${glassTint({ clarity, small: true })} !important;
+}
+${playback(root, panels)} {
+  background-color: ${glassTint({ clarity, watch: true })} !important;
+}
+${playback(`${root}.${ROOT_CLASSES.oled}`, panels)} {
+  background-color: ${glassTint({ clarity, watch: true, oled: true })} !important;
+}
+${playback(root, SMALL_GLASS_SURFACES)} {
+  text-shadow: ${GLASS_TEXT_SHADOW};
+}
 @supports (backdrop-filter: blur(1px)) {
-  ${list(blurRoot, panels)} {
-    background-color: ${glassTint({ clarity, blur: true })} !important;
+  ${browse(`${root}.${ROOT_CLASSES.blur}`, panels)} {
     backdrop-filter: ${glassBackdrop(clarity)};
   }
-  ${list(`${blurRoot}.${ROOT_CLASSES.oled}`, panels)} {
-    background-color: ${glassTint({ clarity, blur: true, oled: true })} !important;
-  }
-  ${list(blurRoot, SMALL_GLASS_SURFACES)} {
-    background-color: ${glassTint({ clarity, blur: true, small: true })} !important;
+  ${browse(`${root}.${ROOT_CLASSES.blur}`, SMALL_GLASS_SURFACES)} {
     backdrop-filter: ${glassBackdrop(clarity, { small: true })};
   }
-  ${watchList(blurRoot)} {
-    background-color: ${glassTint({ clarity, watch: true, blur: true, small: true })} !important;
-  }
-}
-${watchList(root)} {
-  text-shadow: ${GLASS_TEXT_SHADOW};
 }`;
 }
 
 export function buildGlassCss() {
   const panels = scoped(ROOT_CLASSES.glass, GLASS_SURFACES);
+  const playbackPanels = PLAYBACK_BODIES
+    .map(body => GLASS_SURFACES.map(selector => `html.${ROOT_CLASSES.glass} ${body} ${selector}`).join(',\n')).join(',\n');
   return `${panels} {
   background-color: ${glassTint({})} !important;
   background-image: ${GLASS_SHEEN} !important;
   /* Rim light is inset shadow only: it never changes the native box size. */
   box-shadow: ${GLASS_RIM};
-}
-@supports (backdrop-filter: blur(1px)) {
-  ${GLASS_SURFACES.map(selector => `html.${ROOT_CLASSES.glass}.${ROOT_CLASSES.blur} ${selector}`).join(',\n')} {
-    background-color: ${glassTint({ blur: true })} !important;
-    backdrop-filter: blur(10px) saturate(175%);
-  }
 }
 ${scoped(ROOT_CLASSES.glass, ['.ytLrOverlayPanelHeaderRenderer', 'ytlr-overlay-panel-header-renderer'])} {
   background-color: transparent !important;
@@ -174,11 +174,16 @@ html.${ROOT_CLASSES.glass} [role="tab"][aria-selected="true"] {
   box-shadow: ${SELECTED_TAB_RIM};
 }
 ${CLARITY_LEVELS.map(clarity => clarityRules(clarity, GLASS_SURFACES)).join('\n')}
+/* Over video, blur costs the most and (with a separate video surface) can
+   render as a solid box, so playback glass is tint only. */
+${playbackPanels} {
+  backdrop-filter: none !important;
+}
 @media (prefers-reduced-transparency: reduce) {
   ${panels} {
     background-color: rgb(20, 24, 32) !important;
     background-image: none !important;
-    backdrop-filter: none;
+    backdrop-filter: none !important;
   }
 }`;
 }
@@ -213,11 +218,15 @@ ${lens} {
   z-index: 2147482000;
   pointer-events: none;
   opacity: 0;
-  contain: layout style;
-  transition: transform 420ms cubic-bezier(0.32, 1.42, 0.52, 1), width 340ms cubic-bezier(0.32, 1.3, 0.52, 1), height 340ms cubic-bezier(0.32, 1.3, 0.52, 1), opacity 180ms ease-out;
+  contain: layout style paint;
+  transform-origin: 0 0;
+  will-change: transform;
+  /* Only transform and opacity animate: size changes are played as a scale
+     from the old box (FLIP), so a move never relayouts or repaints the lens. */
+  transition: transform 300ms cubic-bezier(0.3, 1.3, 0.5, 1), opacity 160ms ease-out;
 }
 ${lens}[data-visible="true"] { opacity: 1; }
-${lens}[data-instant="true"] { transition: opacity 180ms ease-out; }
+${lens}[data-instant="true"] { transition: none; }
 ${lens} .${LENS_CLASS}-body {
   position: absolute;
   left: 0; top: 0; right: 0; bottom: 0;
@@ -225,10 +234,9 @@ ${lens} .${LENS_CLASS}-body {
   overflow: hidden;
   background-color: rgba(255, 255, 255, 0.06);
   background-image: radial-gradient(120% 140% at 20% 0%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 46%), linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.14));
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.28), inset 0 0 1.25rem rgba(255, 255, 255, 0.16), 0 0.5rem 1.5rem rgba(0, 0, 0, 0.28);
-}
-@supports (backdrop-filter: blur(1px)) {
-  ${lens} .${LENS_CLASS}-body { backdrop-filter: blur(1.5px) saturate(190%) brightness(1.1); }
+  /* No backdrop blur and no large blurred shadows: the lens moves on every
+     key press, and either would be re-rendered for every frame of the move. */
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 ${lens} .${LENS_CLASS}-sheen {
   position: absolute;
@@ -240,18 +248,18 @@ ${lens}[data-move="v"][data-dir="down"] .${LENS_CLASS}-body { transform-origin: 
 ${lens}[data-move="v"][data-dir="up"] .${LENS_CLASS}-body { transform-origin: 50% 100%; }
 ${lens}[data-move="h"][data-dir="right"] .${LENS_CLASS}-body { transform-origin: 0% 50%; }
 ${lens}[data-move="h"][data-dir="left"] .${LENS_CLASS}-body { transform-origin: 100% 50%; }
-${lens}[data-move="v"][data-phase="a"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-v-a 560ms cubic-bezier(0.25, 0.8, 0.35, 1); }
-${lens}[data-move="v"][data-phase="b"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-v-b 560ms cubic-bezier(0.25, 0.8, 0.35, 1); }
-${lens}[data-move="h"][data-phase="a"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-h-a 560ms cubic-bezier(0.25, 0.8, 0.35, 1); }
-${lens}[data-move="h"][data-phase="b"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-h-b 560ms cubic-bezier(0.25, 0.8, 0.35, 1); }
-${lens}[data-dir="down"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-down-a 620ms ease-out; }
-${lens}[data-dir="down"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-down-b 620ms ease-out; }
-${lens}[data-dir="up"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-up-a 620ms ease-out; }
-${lens}[data-dir="up"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-up-b 620ms ease-out; }
-${lens}[data-dir="right"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-right-a 620ms ease-out; }
-${lens}[data-dir="right"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-right-b 620ms ease-out; }
-${lens}[data-dir="left"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-left-a 620ms ease-out; }
-${lens}[data-dir="left"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-left-b 620ms ease-out; }
+${lens}[data-move="v"][data-phase="a"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-v-a 420ms cubic-bezier(0.25, 0.8, 0.35, 1); }
+${lens}[data-move="v"][data-phase="b"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-v-b 420ms cubic-bezier(0.25, 0.8, 0.35, 1); }
+${lens}[data-move="h"][data-phase="a"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-h-a 420ms cubic-bezier(0.25, 0.8, 0.35, 1); }
+${lens}[data-move="h"][data-phase="b"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-h-b 420ms cubic-bezier(0.25, 0.8, 0.35, 1); }
+${lens}[data-dir="down"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-down-a 480ms ease-out; }
+${lens}[data-dir="down"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-down-b 480ms ease-out; }
+${lens}[data-dir="up"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-up-a 480ms ease-out; }
+${lens}[data-dir="up"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-up-b 480ms ease-out; }
+${lens}[data-dir="right"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-right-a 480ms ease-out; }
+${lens}[data-dir="right"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-right-b 480ms ease-out; }
+${lens}[data-dir="left"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-left-a 480ms ease-out; }
+${lens}[data-dir="left"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-left-b 480ms ease-out; }
 ${['a', 'b'].map(phase => [
     jelly(`ytark-lens-jelly-v-${phase}`, 'scale(0.95, 1.16)', 'scale(1.03, 0.94)', 'scale(0.995, 1.02)'),
     jelly(`ytark-lens-jelly-h-${phase}`, 'scale(1.12, 0.93)', 'scale(0.96, 1.03)', 'scale(1.01, 0.995)'),
@@ -270,61 +278,69 @@ ${['a', 'b'].map(phase => [
 }
 
 /**
- * Glass pause dock: drawn as a pseudo-element of the player's own control
- * scrim, so no node is inserted into the frontend's player tree and it sits
- * under the title, progress bar and buttons. The scrim only shows with the
- * controls, so the dock appears when paused or seeking and leaves with them.
- * Its top edge follows --ytark-dock-top, measured from the live progress bar.
+ * Glass player bar (4.6.1). The paused player's button row (channel icon,
+ * Description, Subscribe, transport, like/dislike group, captions, Settings)
+ * lives in `ytlr-player-actions-container`. The row itself gets one glass
+ * surface, and the separate grey pills inside it are made transparent, so the
+ * buttons read as one joined bar with no gaps. Everything is static CSS: no
+ * node is added to the player tree and nothing is measured at runtime.
+ *
+ * The bar is padded with an outer spread shadow in the same tint, so the
+ * native box size (and therefore spatial navigation) is unchanged. The
+ * focused button keeps the frontend's own white highlight: anything that is
+ * focused, or inside the focused button, is left alone.
  */
-export const DOCK_HOSTS = Object.freeze([
-  'ytlr-watch-default .ytLrWatchDefaultShadow',
-  'ytlr-watch-default .ytLrWatchDefault2025Shadow',
-  'ytlr-watch-default [idomkey="shadow"]',
-]);
-export function buildDockCss() {
+export const PLAYER_BAR = 'ytlr-player-actions-container';
+const FOCUSED = ['.zylon-focus', '.ytLrButtonFocused'];
+const KEEP_IN_BAR = ['ytlr-progress-bar', 'ytlr-multi-markers-player-bar-renderer', 'img', 'yt-img-shadow'];
+const BAR_PAD = '0.75rem';
+/* Spread shadows fill their whole area, so a translucent bar can only use
+   one: the tint itself. The rim is an outline drawn at the padded edge. */
+function barShadow(tint) {
+  return `0 0 0 ${BAR_PAD} ${tint}`;
+}
+export function buildPlayerBarCss() {
   const root = `html.${ROOT_CLASSES.glass}.${ROOT_CLASSES.dock}`;
-  const hosts = DOCK_HOSTS.map(selector => `${root} ${selector}::after`).join(',\n');
-  const blurHosts = DOCK_HOSTS.map(selector => `${root}.${ROOT_CLASSES.blur} ${selector}::after`).join(',\n');
-  const tinted = (clarity, oled) => DOCK_HOSTS.map(selector => `${root}.${CLARITY_CLASSES[clarity]}${oled ? `.${ROOT_CLASSES.oled}` : ''} ${selector}::after`).join(',\n');
-  return `${hosts} {
-  content: "";
-  display: block;
-  position: absolute;
-  left: 2.5%;
-  right: 2.5%;
-  top: var(--ytark-dock-top, 60%);
-  bottom: 3.5%;
-  border-radius: 2.25rem;
-  pointer-events: none;
-  background-color: ${glassTint({ watch: true, blur: true })};
-  background-image: ${GLASS_SHEEN};
-  box-shadow: ${GLASS_RIM};
+  const notFocused = FOCUSED.map(marker => `:not(${marker}):not(${marker} *)`).join('')
+    // If the row ever holds the seek bar or artwork, leave their colours alone.
+    + KEEP_IN_BAR.map(selector => `:not(${selector}):not(${selector} *)`).join('');
+  const tinted = (clarity, oled) => `${root}.${CLARITY_CLASSES[clarity]}${oled ? `.${ROOT_CLASSES.oled}` : ''} ${PLAYER_BAR}`;
+  const rule = (selector, tint) => `${selector} {
+  background-color: ${tint} !important;
+  box-shadow: ${barShadow(tint)} !important;
+}`;
+  return `${root} ${PLAYER_BAR} {
+  border-radius: 9999px !important;
+  background-image: none !important;
+  outline: 1px solid rgba(255, 255, 255, 0.24) !important;
+  outline-offset: ${BAR_PAD} !important;
 }
-${CLARITY_LEVELS.map(clarity => `${tinted(clarity, false)} {
-  background-color: ${glassTint({ clarity, watch: true, blur: true })};
-}
-${tinted(clarity, true)} {
-  background-color: ${glassTint({ clarity, watch: true, blur: true, oled: true })};
-}`).join('\n')}
-@supports (backdrop-filter: blur(1px)) {
-  ${blurHosts} { backdrop-filter: ${glassBackdrop('balanced')}; }
+${rule(`${root} ${PLAYER_BAR}`, glassTint({ watch: true }))}
+${CLARITY_LEVELS.map(clarity => [
+    rule(tinted(clarity, false), glassTint({ clarity, watch: true })),
+    rule(tinted(clarity, true), glassTint({ clarity, watch: true, oled: true })),
+  ].join('\n')).join('\n')}
+${root} ${PLAYER_BAR} *${notFocused} {
+  background-color: transparent !important;
+  box-shadow: none !important;
 }
 @media (prefers-reduced-transparency: reduce) {
-  ${hosts} {
-    background-color: rgb(20, 24, 32);
-    background-image: none;
-    backdrop-filter: none;
+  ${root} ${PLAYER_BAR} {
+    background-color: rgb(20, 24, 32) !important;
+    background-image: none !important;
+    box-shadow: 0 0 0 ${BAR_PAD} rgb(20, 24, 32) !important;
+    outline: none !important;
   }
 }`;
 }
 
 /** Static feature CSS; activates only through the root classes. */
 export function buildAppearanceCss() {
-  return `/* ytark-appearance v6 */
+  return `/* ytark-appearance v7 */
 ${buildOledCss()}
 ${buildGlassCss()}
 ${buildLensCss()}
-${buildDockCss()}
+${buildPlayerBarCss()}
 ${scoped(ROOT_CLASSES.noScrim, SCRIM_SELECTORS)} {
   background-image: none !important;
   background-color: transparent !important;

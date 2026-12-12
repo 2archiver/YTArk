@@ -4,20 +4,65 @@ export const YTARK_CHANGELOG = {
   "schema": 1,
   "source": "CHANGELOG.md",
   "summaryFallback": "No short highlights available for this version.",
-  "sourceSha256": "97dc9f3d1c17cf61bca2961b48ac2733303ecd931f9f227ce22462c3b0c5e716",
+  "sourceSha256": "9d97731e51cc7202b36fa8dc627cec0ec688bc009ca0cca04be3ae82e95fe076",
   "entries": [
     {
-      "version": "4.6.0",
-      "display": "4.6",
+      "version": "4.6.1",
+      "display": "4.6.1",
       "status": "unreleased",
       "date": null,
       "publishedAt": null,
+      "tag": "v4.6.1",
+      "versionCode": 4060100,
+      "scriptTag": "s52",
+      "title": "YTArk 4.6.1",
+      "releaseUrl": null,
+      "facts": "Not yet published. Candidate tag v4.6.1 · versionCode 4060100 · userscript s52 · TizenTubeCobalt v2.0.3.",
+      "summary": "Clearer, lighter Liquid Glass and a joined player bar.",
+      "sections": [
+        {
+          "heading": "Fixed",
+          "items": [
+            "Quality notice is see-through again. On the watch and Shorts pages glass is now a light tint with no backdrop blur, the recipe 4.4.3 used when the quality pop-up read as see-through. 4.5.x and 4.6.0 blurred there, and on a Google TV the pop-up showed as a solid box.",
+            "Less lag. Blur is now light (6, 8 or 12px by clarity) and only on browse menus, never over video. The focus lens no longer blurs its backdrop or animates its size: size changes play as a scale of the old box, so a move only animates transform. The live painter no longer repaints every glass surface each time the player controls appear."
+          ]
+        },
+        {
+          "heading": "Changed",
+          "items": [
+            "Joined glass player bar. The paused player's buttons, from the channel icon to Settings, now sit on one glass bar with no gaps: the row (ytlr-player-actions-container) gets the glass, and the separate grey pills inside it become transparent. The focused button keeps YouTube's own white highlight. It is static CSS padded with a same-tint spread shadow, so no node is added and the native layout is unchanged. It replaces 4.6.0's pause dock, and the \"Glass pause dock\" switch is now \"Glass player bar\".",
+            "Clear tint without blur. Without blur, 4.6.0 raised the tint to 74–90%; the tint now stays clear (26%, 38% or 54% on browse pages, a little lower over video)."
+          ]
+        },
+        {
+          "heading": "Validation",
+          "items": [
+            "4.6.0 was tested on a Google TV by the project owner on 2026-12-12 (a self-report, not a recorded checklist run): glass felt laggy, was not see-through, the quality notice was not see-through, and the player buttons were separate pills. 4.6.1 addresses those reports.",
+            "Host tests cover the watch-page tint with no blur, clarity ordering with no blur, the transform-only lens move, the player bar rule (focused button and seek bar excluded) and the media guard."
+          ]
+        },
+        {
+          "heading": "Known limitations",
+          "items": [
+            "Physical-TV checks of the glass, the quality notice, the player bar and focus smoothness are NOT RUN.",
+            "The player bar assumes the button row is ytlr-player-actions-container, as other YouTube TV mods use. If YouTube draws the row differently on this TV, the bar may cover a different area or not show.",
+            "Glass is still not a 1:1 copy of Apple's Liquid Glass: there is no real refraction."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "4.6.0",
+      "display": "4.6",
+      "status": "published",
+      "date": "2026-12-12",
+      "publishedAt": "2026-12-12T12:35Z",
       "tag": "v4.6.0",
       "versionCode": 4060000,
       "scriptTag": "s51",
       "title": "YTArk 4.6",
-      "releaseUrl": null,
-      "facts": "Not yet published. Candidate tag v4.6.0 · versionCode 4060000 · userscript s51 · TizenTubeCobalt v2.0.3.",
+      "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.6.0",
+      "facts": "Published 2026-12-12 12:35 UTC as YTArk 4.6 · tag v4.6.0 · versionCode 4060000 · userscript s51 · TizenTubeCobalt v2.0.3.",
       "summary": "See-through Liquid Glass, a focus lens and a pause dock.",
       "sections": [
         {

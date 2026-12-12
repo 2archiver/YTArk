@@ -1,5 +1,5 @@
-See-through Liquid Glass, a focus lens and a pause dock.
+Clearer, lighter Liquid Glass and a joined player bar.
 
-- Quality notice and player menus are see-through again.
-- New glass recipe.
-- Blur wherever the TV supports it.
+- Quality notice is see-through again.
+- Less lag.
+- Joined glass player bar.

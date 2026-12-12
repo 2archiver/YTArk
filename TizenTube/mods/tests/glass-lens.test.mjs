@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGlassLens } from '../ui/glassLens.js';
-import { buildLensCss, buildDockCss, LENS_CLASS, DOCK_HOSTS, ROOT_CLASSES } from '../ui/appearanceStyles.js';
+import { buildLensCss, buildPlayerBarCss, LENS_CLASS, PLAYER_BAR, ROOT_CLASSES } from '../ui/appearanceStyles.js';
 import { createDocument, FakeElement } from './helpers/fake-dom.mjs';
 
 function setRect(node, left, top, width, height) {
@@ -78,6 +78,23 @@ test('moving down then up records the direction and restarts the jelly animation
   lens.destroy();
 });
 
+test('a move to a different size snaps the size and glides from a scale of the old box (transform only)', () => {
+  const { lens, rows, focus, element } = harness();
+  setRect(rows[1], 1300, 290, 250, 80);
+  lens.start();
+  focus(rows[0]); lens.measure();
+  const el = element();
+  const transforms = [];
+  const original = el.style.setProperty.bind(el.style);
+  el.style.setProperty = (name, value) => { if (name === 'transform') transforms.push(value); return original(name, value); };
+  focus(rows[1]); lens.measure();
+  assert.equal(el.style.getPropertyValue('width'), '262px', 'new size applied at once');
+  assert.equal(transforms[0], 'translate3d(1294px, 194px, 0) scale(1.954, 1)', 'starts drawn as the old box');
+  assert.equal(transforms.at(-1), 'translate3d(1294px, 284px, 0)', 'then glides to rest');
+  assert.equal(el.getAttribute('data-instant'), 'false', 'the glide itself is animated');
+  lens.destroy();
+});
+
 test('focus outside glass, hidden ancestors and the off switch all hide the lens', () => {
   const { lens, rows, outside, focus, element, styles, panel, settings } = harness();
   lens.start();
@@ -113,7 +130,7 @@ test('the paused player is in scope only on the watch page', () => {
   lens.destroy();
 });
 
-test('lens and dock CSS animate only paint-safe properties and respect reduced motion', () => {
+test('lens CSS animates only transform and opacity, with no backdrop blur, and respects reduced motion', () => {
   const css = buildLensCss();
   assert.match(css, /pointer-events: none/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
@@ -122,9 +139,19 @@ test('lens and dock CSS animate only paint-safe properties and respect reduced m
   for (const block of css.match(/@keyframes[^{]+\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g)) {
     assert.doesNotMatch(block, /(?:width|height|top|left|margin|padding)\s*:/, 'keyframes animate transform/opacity only');
   }
-  const dock = buildDockCss();
-  for (const host of DOCK_HOSTS) assert.ok(dock.includes(`${host}::after`), `${host} carries the dock as a pseudo-element`);
-  assert.match(dock, new RegExp(`html\\.${ROOT_CLASSES.glass}\\.${ROOT_CLASSES.dock}`));
-  assert.match(dock, /var\(--ytark-dock-top, 60%\)/);
-  assert.doesNotMatch(dock, /video|caption/i);
+  const transitions = css.match(/transition:[^;]*;/g) || [];
+  for (const rule of transitions) assert.doesNotMatch(rule, /width|height/, '4.6.1 never transitions the lens size');
+  assert.doesNotMatch(css, /backdrop-filter/, 'a moving backdrop blur is re-rendered every frame');
+});
+
+test('the player bar joins the button row into one glass surface without touching the focused button', () => {
+  const bar = buildPlayerBarCss();
+  assert.equal(PLAYER_BAR, 'ytlr-player-actions-container');
+  assert.match(bar, new RegExp(`html\\.${ROOT_CLASSES.glass}\\.${ROOT_CLASSES.dock} ${PLAYER_BAR} \\{`));
+  assert.match(bar, /box-shadow: 0 0 0 0\.75rem rgba\(16, 20, 28, 0\.34\) !important/, 'padded by a same-tint spread, no layout change');
+  assert.match(bar, /:not\(\.zylon-focus\):not\(\.zylon-focus \*\)/, 'the focused button keeps its own highlight');
+  assert.match(bar, /background-color: transparent !important/, 'the separate pills are flattened into the bar');
+  assert.doesNotMatch(bar, /backdrop-filter/, 'no blur over video');
+  assert.doesNotMatch(bar, /::after|::before|padding|margin|width|height/, 'no pseudo-elements and no geometry changes');
+  assert.doesNotMatch(bar, /video|caption/i);
 });

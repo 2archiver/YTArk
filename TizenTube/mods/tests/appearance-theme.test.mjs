@@ -89,7 +89,10 @@ describe('appearance stylesheet', () => {
         const paints = /background-color|background-image/.test(block.declarations);
         for (const selector of block.selectors) {
           if (paints) {
-            assert.doesNotMatch(selector, /\b(img|video|svg|canvas)\b|thumbnail|caption|subtitle|ytlr-player\b/i,
+            // ytlr-player is the video host; ytlr-player-actions-container is
+            // the button row the 4.6.1 glass player bar paints.
+            // Exclusions inside :not(...) are what a rule keeps away from.
+            assert.doesNotMatch(selector.replace(/:not\([^()]*\)/g, ''), /\b(img|video|svg|canvas)\b|thumbnail|caption|subtitle|ytlr-player(?![-\w])/i,
               `a rule that paints may not target media or text content: ${selector}`);
           }
           // The caption and focus selectors may only appear in text-shadow

@@ -28,18 +28,19 @@ test('semantic TV components are themed without knowing any obfuscated classes a
   assert.equal(boundedPanel.style.getPropertyValue('background-color'),'rgb(0, 0, 0)');
   assert.equal(fullscreenPanel.style.getPropertyValue('background-color'),'');
   settings.liquidGlass=true;theme.apply();
-  // OLED + glass, Balanced clarity, blur supported: see-through near-black glass.
-  assert.equal(guide.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.5)');
-  assert.equal(guide.style.getPropertyValue('backdrop-filter'),'blur(24px) saturate(175%) brightness(0.94)');
+  // OLED + glass, Balanced clarity, blur supported: clear near-black glass
+  // with only a light blur (4.6.0's 24px blur was laggy on a real TV).
+  assert.equal(guide.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.44)');
+  assert.equal(guide.style.getPropertyValue('backdrop-filter'),'blur(8px)');
   assert.match(guide.style.getPropertyValue('box-shadow'),/inset 0 1px 0 rgba\(255, 255, 255, 0.55\)/);
   assert.equal(guide.getAttribute('data-ytark-glass'),'true');
   assert.equal(guide.style.getPropertyValue('box-sizing'),'');
   assert.equal(guide.style.getPropertyValue('border-top-width'),'');
-  assert.equal(tabList.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.5)');
+  assert.equal(tabList.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.44)');
   assert.equal(tab.style.getPropertyValue('background-color'),'rgba(255, 255, 255, 0.18)');
   assert.equal(tab.style.getPropertyValue('backdrop-filter'),'none');
   assert.equal(tab.style.getPropertyValue('box-sizing'),'');
-  assert.equal(boundedPanel.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.5)');
+  assert.equal(boundedPanel.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.44)');
   assert.equal(boundedPanel.style.getPropertyValue('border-top-width'),'');
   assert.equal(boundedPanel.style.getPropertyValue('box-sizing'),'');
   assert.equal(boundedPanel.style.getPropertyValue('padding'),'');
@@ -68,15 +69,16 @@ function watchPage({ settings, blur = true, height = 1080 } = {}) {
   return { d, toast, menu, video, theme };
 }
 
-test('the quality notice and player menus stay see-through on the watch page (4.5.1 painted them 92% opaque)', () => {
+test('the quality notice and player menus are clear tint with no blur on the watch page, as in 4.4.3', () => {
   const settings={liquidGlass:true,liquidGlassClarity:'clear'};
   const { toast, menu, video, theme }=watchPage({ settings });
   theme.apply();
   for (const node of [toast, menu]) {
     const color=node.style.getPropertyValue('background-color');
     const alpha=Number(color.match(/rgba\([^)]*,\s*([0-9.]+)\)/)[1]);
-    assert.ok(alpha <= 0.4, `${node.tagName} should be clear glass, got ${color}`);
-    assert.match(node.style.getPropertyValue('backdrop-filter'),/^blur\(\d+px\) saturate/);
+    assert.ok(alpha <= 0.3, `${node.tagName} should be clear glass, got ${color}`);
+    // Blur over the separate video surface read as a solid box on the TV.
+    assert.equal(node.style.getPropertyValue('backdrop-filter'),'none');
     assert.equal(node.style.getPropertyValue('text-shadow'),'0 1px 2px rgba(0, 0, 0, 0.55)');
   }
   assert.equal(video.style.getPropertyValue('background-color'),'');
@@ -87,7 +89,7 @@ test('the quality notice and player menus stay see-through on the watch page (4.
   theme.destroy();
 });
 
-test('clarity levels order from clear to frosted and turning blur off strengthens the tint', () => {
+test('clarity levels order from clear to frosted and a missing blur keeps the glass clear', () => {
   const alphaOf=(clarity, blur=true, liquidGlassBlur=true)=>{
     const settings={liquidGlass:true,liquidGlassClarity:clarity,liquidGlassBlur};
     const { menu, theme }=watchPage({ settings, blur });
@@ -102,29 +104,24 @@ test('clarity levels order from clear to frosted and turning blur off strengthen
   assert.ok(clear.alpha < balanced.alpha && balanced.alpha < frosted.alpha);
   const unsupported=alphaOf('balanced', false);
   assert.equal(unsupported.filter,'none');
-  assert.ok(unsupported.alpha >= 0.8, 'no blur means a stronger tint so text underneath cannot double');
+  assert.equal(unsupported.alpha, balanced.alpha, 'no blur must not turn glass into a solid box (4.6.0 went to 84%)');
+  assert.equal(balanced.filter,'blur(8px)');
   const switchedOff=alphaOf('balanced', true, false);
   assert.equal(switchedOff.filter,'none');
   assert.equal(switchedOff.alpha, unsupported.alpha);
   assert.equal(alphaOf('nonsense').alpha, balanced.alpha);
 });
 
-test('the pause dock follows the live progress bar and is cleared on opt-out', () => {
+test('the player bar needs no runtime measuring and the balanced watch tint stays clear', () => {
   const settings={liquidGlass:true,liquidGlassPlayerDock:true};
-  const { d, theme }=watchPage({ settings });
-  const bar=new FakeElement('ytlr-progress-bar',d);bar.__rectWidth=1700;bar.__rectHeight=8;
-  bar.getBoundingClientRect=()=>({ width:1700, height:8, top:864, left:110 });
-  d.body.appendChild(bar);
+  const { d, menu, theme }=watchPage({ settings });
   theme.apply();
-  // 864 - 15% of 1080 = 702 -> 65% of the height.
-  assert.equal(d.documentElement.style.getPropertyValue('--ytark-dock-top'),'65%');
   assert.equal(theme.status().dock,true);
+  assert.equal(d.documentElement.style.getPropertyValue('--ytark-dock-top'),'');
+  assert.equal(menu.style.getPropertyValue('background-color'),'rgba(16, 20, 28, 0.34)');
   settings.liquidGlassPlayerDock=false;theme.apply();
-  assert.equal(d.documentElement.style.getPropertyValue('--ytark-dock-top'),'');
-  settings.liquidGlassPlayerDock=true;theme.apply();
-  assert.equal(d.documentElement.style.getPropertyValue('--ytark-dock-top'),'65%');
+  assert.equal(theme.status().dock,false);
   theme.destroy();
-  assert.equal(d.documentElement.style.getPropertyValue('--ytark-dock-top'),'');
 });
 
 test('reduced transparency gets a solid surface and no blur', () => {

@@ -17,12 +17,12 @@ export const LIVE_GLASS = [
   '[role="tablist"]', '[role="tablist"] > [role="tab"]', '[role="tab"][aria-selected="true"]',
 ];
 const PANEL_HEADER = 'ytlr-overlay-panel-header-renderer';
-/** Player progress bar: its top edge places the glass pause dock. */
-export const PROGRESS_BAR = 'ytlr-progress-bar, ytlr-redux-connect-ytlr-progress-bar';
-const INTEREST = [...LIVE_OLED, ...LIVE_GLASS, PANEL_HEADER, PROGRESS_BAR].join(',');
+// 4.6.0 also watched the progress bar to place a pause dock, which repainted
+// every glass surface whenever the player controls appeared. The 4.6.1 player
+// bar is static CSS, so playback controls no longer wake the painter.
+const INTEREST = [...LIVE_OLED, ...LIVE_GLASS, PANEL_HEADER].join(',');
 /** Marks nodes YTArk painted as glass, so the focus lens knows its scope. */
 export const GLASS_ATTRIBUTE = 'data-ytark-glass';
-const DOCK_VARIABLE = '--ytark-dock-top';
 const ORIGINAL_ATTRIBUTE = 'data-ytark-appearance-original';
 const SAFE_PROPERTY = /^(?:background-(?:color|image)|box-sizing|backdrop-filter|box-shadow|text-shadow|border-(?:(?:top|right|bottom|left)-(?:color|width|style)|(?:top-left|top-right|bottom-left|bottom-right)-radius))$/;
 const MEDIA = 'video, img, canvas, svg, ytlr-thumbnail-details, .caption-window, .captions-text';
@@ -40,7 +40,6 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
   let mediaQuery = null;
   const onTransparencyChange = () => queue(true);
   let counts = { oled:0, glass:0, blur:false, dock:false };
-  let dockTop = null;
   const enabled = () => read('oledBlack') === true || read('liquidGlass') === true;
   function remember(node, key) {
     if (!originals.has(node)) {
@@ -109,25 +108,9 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
     }
     return [...panels];
   }
-  /** Top edge of the pause dock: a little above the live progress bar, so the
-   * title and channel line sit on the glass too. Stays at the CSS default when
-   * no progress bar is measurable. Written on <html> only, never the player. */
-  function placeDock(watch) {
-    const root = d && d.documentElement;
-    let top = null;
-    if (watch && read('liquidGlass') === true && read('liquidGlassPlayerDock') !== false) {
-      const height = w?.innerHeight || root?.clientHeight || 0;
-      const bar = nodes(PROGRESS_BAR).map(node => node.getBoundingClientRect?.()).find(rect => rect && rect.width > 0 && rect.height > 0);
-      if (bar && height && bar.top > height * 0.4 && bar.top < height * 0.95) {
-        const percent = Math.round(Math.min(0.8, Math.max(0.35, (bar.top - height * 0.15) / height)) * 1000) / 10;
-        top = `${percent}%`;
-      }
-    }
+  /** Status only: the player bar itself is static CSS (see buildPlayerBarCss). */
+  function noteBar(watch) {
     counts.dock = watch && read('liquidGlass') === true && read('liquidGlassPlayerDock') !== false;
-    if (top === dockTop || !root?.style) return;
-    dockTop = top;
-    if (top) root.style.setProperty(DOCK_VARIABLE, top);
-    else root.style.removeProperty(DOCK_VARIABLE);
   }
   function apply() {
     if (!d || !d.body || applying) return;
@@ -136,7 +119,7 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
       for (const node of [...originals.keys()]) restore(node);
       counts = { oled:0, glass:0, blur:blurSupported(), dock:false };
       if (!enabled()) {
-        placeDock(false);
+        noteBar(false);
         if (observer) observer.disconnect();
         observer=null; routeObserver?.disconnect(); routeObserver=null; running=false;
         mediaQuery?.removeEventListener?.('change', onTransparencyChange);
@@ -162,20 +145,19 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
         try { reduce = w?.matchMedia?.('(prefers-reduced-transparency: reduce)').matches === true; } catch (_) { /* unavailable */ }
         const oled = read('oledBlack') === true;
         const clarity = clarityOf(read('liquidGlassClarity'));
-        const blurAllowed = counts.blur && !reduce && read('liquidGlassBlur') !== false;
+        // Never blur over the player: it is the most expensive place to blur
+        // and, over a separate video surface, it can render as a solid box.
+        const blurAllowed = counts.blur && !reduce && !watch && read('liquidGlassBlur') !== false;
         counts.blur = blurAllowed;
         for (const node of [...nodes(LIVE_GLASS.join(',')), ...panels]) {
-          const panel = panels.includes(node) || node.matches?.('.ytLrDialogRenderer');
           const tabList = node.matches?.('[role="tablist"]');
           const tab = node.matches?.('[role="tab"]');
           const selectedTab = tab && node.getAttribute?.('aria-selected') === 'true';
           const small = node.matches?.('ytlr-search-bar ytlr-text-box, yt-overlay-toast-renderer');
-          // Real see-through glass: a light dark tint over a blurred, more
-          // saturated backdrop. On the watch page the quality notice and the
-          // player menus stay clear too (4.5.1 made them 92% opaque, which is
-          // the reported "no transparency"); a text shadow keeps them legible
-          // over bright video. Without blur the tint is stronger instead, so
-          // sharp text underneath cannot read as a double image.
+          // Clear glass: a light tint (38% at Balanced, the level 4.4.3 used
+          // for the see-through quality notice) with rim light and sheen. On
+          // the watch page the tint is a little lighter, never blurred, and a
+          // text shadow keeps white text legible over bright video.
           let values;
           if (tab && !selectedTab) {
             values = { 'background-color':'transparent', 'background-image':'none', 'box-shadow':'none' };
@@ -184,9 +166,9 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
           } else if (reduce) {
             values = { 'background-color':oled ? 'rgb(0, 0, 0)' : 'rgb(20, 24, 32)', 'background-image':'none', 'box-shadow':GLASS_RIM };
           } else {
-            const overVideo = watch && (panel || small);
+            const overVideo = watch;
             values = {
-              'background-color':glassTint({ clarity, oled, blur:blurAllowed, watch:overVideo, small }),
+              'background-color':glassTint({ clarity, oled, watch:overVideo, small }),
               'background-image':GLASS_SHEEN,
               'box-shadow':tabList ? TAB_RIM : GLASS_RIM,
             };
@@ -198,7 +180,7 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
           counts.glass += 1;
         }
       }
-      placeDock(watch);
+      noteBar(watch);
     } finally { applying = false; }
   }
   function queue(needsFull) {
@@ -257,7 +239,7 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
       timer=null;
     }
     for (const node of [...originals.keys()]) restore(node);
-    placeDock(false);
+    noteBar(false);
     full=false;
   }
   return { apply, start, status, destroy };

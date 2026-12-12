@@ -314,7 +314,7 @@ function appearanceStatusPanel() {
   const text = [
     `OLED Black: ${configRead('oledBlack') === true ? 'On' : 'Off'}`,
     `Liquid Glass: ${configRead('liquidGlass') === true ? `On (${configRead('liquidGlassClarity')})` : 'Off'}`,
-    `Glass focus lens: ${live.lens ? 'active' : 'idle'} · pause dock: ${configRead('liquidGlassPlayerDock') === true ? 'On' : 'Off'}`,
+    `Glass focus lens: ${live.lens ? 'active' : 'idle'} · player bar: ${configRead('liquidGlassPlayerDock') === true ? 'On' : 'Off'}`,
     `Appearance stylesheet: ${status.stylePresent ? 'present' : 'missing'}`,
     `TV surfaces reached: ${Number(live.oled) || 0} OLED / ${Number(live.glass) || 0} glass`,
     `Main background: ${/^rgba?\([0-9., ]+\)$/.test(live.background || '') ? live.background : 'unavailable'}`,
@@ -542,14 +542,14 @@ export function buildSettingsTree() {
         },
         {
           id: 'appearance.glassDock', type: 'toggle', key: 'liquidGlassPlayerDock',
-          title: 'Glass pause dock', icon: 'VIDEO_YOUTUBE',
-          description: 'A glass panel behind the title, progress bar and buttons while the player controls are showing.',
+          title: 'Glass player bar', icon: 'VIDEO_YOUTUBE',
+          description: 'Joins the paused player buttons, from the channel icon to Settings, into one glass bar with no gaps.',
           dependsOn: glassDependency,
         },
         {
           id: 'appearance.glassBlur', type: 'toggle', key: 'liquidGlassBlur',
           title: 'Blur behind glass', icon: 'DARK_THEME',
-          description: 'Blurs what is behind glass surfaces where the TV supports it. Turn off if menus or playback feel slower; glass then uses a stronger tint.',
+          description: 'A light blur behind glass menus where the TV supports it. Never used over video. Turn off if menus feel slower.',
           dependsOn: glassDependency,
         },
         {
