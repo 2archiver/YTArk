@@ -30,15 +30,16 @@ Clearer, lighter Liquid Glass and a joined player bar.
 
 ### Fixed
 - **Quality notice is see-through again.** On the watch and Shorts pages glass is now a light tint with no backdrop blur, the recipe 4.4.3 used when the quality pop-up read as see-through. 4.5.x and 4.6.0 blurred there, and on a Google TV the pop-up showed as a solid box.
-- **Less lag.** Blur is now light (6, 8 or 12px by clarity) and only on browse menus, never over video. The focus lens no longer blurs its backdrop or animates its size: size changes play as a scale of the old box, so a move only animates transform. The live painter no longer repaints every glass surface each time the player controls appear.
+- **Less lag.** Blur is now light (6, 8 or 12px by clarity) on the guide, search box, tabs and notices, and never over video. The focus lens no longer blurs its backdrop or animates its size: size changes play as a scale of the old box, so a move only animates transform. The live painter no longer repaints every glass surface each time the player controls appear.
 
 ### Changed
 - **Joined glass player bar.** The paused player's buttons, from the channel icon to Settings, now sit on one glass bar with no gaps: the row (`ytlr-player-actions-container`) gets the glass, and the separate grey pills inside it become transparent. The focused button keeps YouTube's own white highlight. It is static CSS padded with a same-tint spread shadow, so no node is added and the native layout is unchanged. It replaces 4.6.0's pause dock, and the "Glass pause dock" switch is now "Glass player bar".
-- **Clear tint without blur.** Without blur, 4.6.0 raised the tint to 74–90%; the tint now stays clear (26%, 38% or 54% on browse pages, a little lower over video).
+- **Clear tint without blur.** Without blur, 4.6.0 raised the tint to 74–90%; the tint now stays clear (26%, 38% or 54% on browse pages, a little lower over video). This covers the guide, search box, tabs and notices.
+- **YTArk Settings pop-up unchanged.** At the owner's request, side-panel pop-ups off the player, such as YTArk Settings, keep the 4.6.0 glass (18–30px blur, 26–58% tint and the deeper rim). Over video they use the clear, unblurred glass.
 
 ### Validation
 - 4.6.0 was tested on a Google TV by the project owner on 2026-12-12 (a self-report, not a recorded checklist run): glass felt laggy, was not see-through, the quality notice was not see-through, and the player buttons were separate pills. 4.6.1 addresses those reports.
-- Host tests cover the watch-page tint with no blur, clarity ordering with no blur, the transform-only lens move, the player bar rule (focused button and seek bar excluded) and the media guard.
+- Host tests cover the watch-page tint with no blur, clarity ordering with no blur, the Settings pop-up keeping its 4.6.0 values, the transform-only lens move, the player bar rule (focused button and seek bar excluded) and the media guard.
 
 ### Known limitations
 - Physical-TV checks of the glass, the quality notice, the player bar and focus smoothness are NOT RUN.

@@ -80,3 +80,33 @@ export const SELECTED_TAB_SHEEN = 'linear-gradient(180deg, rgba(255, 255, 255, 0
 
 /** Keeps white text readable on a see-through surface over bright video. */
 export const GLASS_TEXT_SHADOW = '0 1px 2px rgba(0, 0, 0, 0.55)';
+
+/**
+ * Side-panel pop-ups off the player (the YTArk Settings pop-up and other
+ * overlay panels on browse pages) keep the 4.6.0 recipe: the owner tested it
+ * on the TV and wants that look kept. The watch and Shorts pages still use the
+ * clear, unblurred glass above, so nothing here runs over video.
+ */
+const PANEL_TINT = Object.freeze({
+  //            blur ok   no blur available
+  clear:    { blur: 0.26, flat: 0.74 },
+  balanced: { blur: 0.42, flat: 0.84 },
+  frosted:  { blur: 0.58, flat: 0.9 },
+});
+const PANEL_BLUR = Object.freeze({ clear: 18, balanced: 24, frosted: 30 });
+
+export function panelTint({ clarity = 'balanced', oled = false, blur = false } = {}) {
+  const level = PANEL_TINT[clarityOf(clarity)];
+  let alpha = blur ? level.blur : level.flat;
+  if (oled) alpha += 0.08;
+  alpha = Math.min(0.96, Math.max(0.18, round(alpha)));
+  return oled ? `rgba(0, 0, 0, ${alpha})` : `rgba(16, 20, 28, ${alpha})`;
+}
+
+export function panelBackdrop(clarity = 'balanced') {
+  return `blur(${PANEL_BLUR[clarityOf(clarity)]}px) saturate(175%) brightness(0.94)`;
+}
+
+export const PANEL_RIM = 'inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(255, 255, 255, 0.16), '
+  + 'inset 1px 0 0 rgba(255, 255, 255, 0.2), inset -1px 0 0 rgba(255, 255, 255, 0.1), '
+  + 'inset 0 0 1.75rem rgba(255, 255, 255, 0.06), 0 1rem 2.5rem rgba(0, 0, 0, 0.32)';

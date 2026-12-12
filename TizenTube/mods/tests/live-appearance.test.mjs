@@ -40,7 +40,11 @@ test('semantic TV components are themed without knowing any obfuscated classes a
   assert.equal(tab.style.getPropertyValue('background-color'),'rgba(255, 255, 255, 0.18)');
   assert.equal(tab.style.getPropertyValue('backdrop-filter'),'none');
   assert.equal(tab.style.getPropertyValue('box-sizing'),'');
-  assert.equal(boundedPanel.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.44)');
+  // Side-panel pop-ups off the player (YTArk Settings) keep the 4.6.0 look
+  // the owner asked to keep: 24px blur, 0.42 tint (+0.08 OLED), big rim.
+  assert.equal(boundedPanel.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.5)');
+  assert.equal(boundedPanel.style.getPropertyValue('backdrop-filter'),'blur(24px) saturate(175%) brightness(0.94)');
+  assert.match(boundedPanel.style.getPropertyValue('box-shadow'),/0 1rem 2\.5rem rgba\(0, 0, 0, 0\.32\)/);
   assert.equal(boundedPanel.style.getPropertyValue('border-top-width'),'');
   assert.equal(boundedPanel.style.getPropertyValue('box-sizing'),'');
   assert.equal(boundedPanel.style.getPropertyValue('padding'),'');
@@ -92,11 +96,12 @@ test('the quality notice and player menus are clear tint with no blur on the wat
 test('clarity levels order from clear to frosted and a missing blur keeps the glass clear', () => {
   const alphaOf=(clarity, blur=true, liquidGlassBlur=true)=>{
     const settings={liquidGlass:true,liquidGlassClarity:clarity,liquidGlassBlur};
-    const { menu, theme }=watchPage({ settings, blur });
-    const d=menu.ownerDocument; d.body.className='WEB_PAGE_TYPE_BROWSE';
+    // The toast: side panels off the player keep the 4.6.0 recipe (below).
+    const { toast, theme }=watchPage({ settings, blur });
+    const d=toast.ownerDocument; d.body.className='WEB_PAGE_TYPE_BROWSE';
     theme.apply();
-    const color=menu.style.getPropertyValue('background-color');
-    const filter=menu.style.getPropertyValue('backdrop-filter');
+    const color=toast.style.getPropertyValue('background-color');
+    const filter=toast.style.getPropertyValue('backdrop-filter');
     theme.destroy();
     return { alpha:Number(color.match(/([0-9.]+)\)$/)[1]), filter };
   };
@@ -105,11 +110,28 @@ test('clarity levels order from clear to frosted and a missing blur keeps the gl
   const unsupported=alphaOf('balanced', false);
   assert.equal(unsupported.filter,'none');
   assert.equal(unsupported.alpha, balanced.alpha, 'no blur must not turn glass into a solid box (4.6.0 went to 84%)');
-  assert.equal(balanced.filter,'blur(8px)');
+  assert.equal(balanced.filter,'blur(6px)');
   const switchedOff=alphaOf('balanced', true, false);
   assert.equal(switchedOff.filter,'none');
   assert.equal(switchedOff.alpha, unsupported.alpha);
   assert.equal(alphaOf('nonsense').alpha, balanced.alpha);
+});
+
+test('the YTArk Settings pop-up off the player keeps the 4.6.0 glass the owner liked', () => {
+  const look=(clarity, blur=true)=>{
+    const settings={liquidGlass:true,liquidGlassClarity:clarity};
+    const { d, menu, theme }=watchPage({ settings, blur });
+    d.body.className='WEB_PAGE_TYPE_BROWSE';theme.apply();
+    const result={ color:menu.style.getPropertyValue('background-color'), filter:menu.style.getPropertyValue('backdrop-filter') };
+    d.body.className='WEB_PAGE_TYPE_WATCH';theme.apply();
+    result.watchFilter=menu.style.getPropertyValue('backdrop-filter');
+    theme.destroy();
+    return result;
+  };
+  assert.deepEqual(look('balanced'),{ color:'rgba(16, 20, 28, 0.42)', filter:'blur(24px) saturate(175%) brightness(0.94)', watchFilter:'none' });
+  assert.equal(look('clear').filter,'blur(18px) saturate(175%) brightness(0.94)');
+  assert.equal(look('frosted').color,'rgba(16, 20, 28, 0.58)');
+  assert.deepEqual(look('balanced', false),{ color:'rgba(16, 20, 28, 0.84)', filter:'none', watchFilter:'none' });
 });
 
 test('the player bar needs no runtime measuring and the balanced watch tint stays clear', () => {

@@ -1,6 +1,6 @@
 import {
   GLASS_RIM, GLASS_SHEEN, GLASS_TEXT_SHADOW, SELECTED_TAB_FILL, SELECTED_TAB_RIM, SELECTED_TAB_SHEEN,
-  TAB_RIM, clarityOf, glassBackdrop, glassTint,
+  TAB_RIM, clarityOf, glassBackdrop, glassTint, PANEL_RIM, panelBackdrop, panelTint,
 } from './glassTokens.js';
 
 /** Live TV components keep semantic element names even when CSS classes are
@@ -149,7 +149,11 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
         // and, over a separate video surface, it can render as a solid box.
         const blurAllowed = counts.blur && !reduce && !watch && read('liquidGlassBlur') !== false;
         counts.blur = blurAllowed;
+        // Off the player, side-panel pop-ups (YTArk Settings and the like)
+        // keep the 4.6.0 look the owner asked to keep.
+        const keepPanelLook = new Set(watch ? [] : panels);
         for (const node of [...nodes(LIVE_GLASS.join(',')), ...panels]) {
+          const settingsPanel = keepPanelLook.has(node);
           const tabList = node.matches?.('[role="tablist"]');
           const tab = node.matches?.('[role="tab"]');
           const selectedTab = tab && node.getAttribute?.('aria-selected') === 'true';
@@ -165,6 +169,12 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
             values = { 'background-color':SELECTED_TAB_FILL, 'background-image':SELECTED_TAB_SHEEN, 'box-shadow':SELECTED_TAB_RIM };
           } else if (reduce) {
             values = { 'background-color':oled ? 'rgb(0, 0, 0)' : 'rgb(20, 24, 32)', 'background-image':'none', 'box-shadow':GLASS_RIM };
+          } else if (settingsPanel) {
+            values = {
+              'background-color':panelTint({ clarity, oled, blur:blurAllowed }),
+              'background-image':GLASS_SHEEN,
+              'box-shadow':PANEL_RIM,
+            };
           } else {
             const overVideo = watch;
             values = {
@@ -174,7 +184,8 @@ export function createLiveAppearance({ documentObject, read, windowObject = null
             };
             if (overVideo) values['text-shadow'] = GLASS_TEXT_SHADOW;
           }
-          values['backdrop-filter'] = blurAllowed && !tab ? glassBackdrop(clarity, { small: small || tabList }) : 'none';
+          values['backdrop-filter'] = !blurAllowed || tab ? 'none'
+            : settingsPanel ? panelBackdrop(clarity) : glassBackdrop(clarity, { small: small || tabList });
           paint(node, values);
           if (!tab) node.setAttribute?.(GLASS_ATTRIBUTE, 'true');
           counts.glass += 1;
