@@ -1,4 +1,5 @@
 const ACTIONS = new Set(['ENTER_MP', 'ENTER_PIP', 'SCREEN_OFF', 'SHARE']);
+const SPEED_ICONS = new Set(['SLOW_MOTION_VIDEO', 'SPEEDOMETER']);
 function actionOf(row) {
   const endpoint = row && row.compactLinkRenderer && row.compactLinkRenderer.serviceEndpoint;
   const commands = endpoint && endpoint.commandExecutorCommand && endpoint.commandExecutorCommand.commands;
@@ -13,7 +14,9 @@ export function patchPlaybackMenu(items, { buttonItem, t, pip = false } = {}) {
   }
   for (const item of items) {
     const row = item?.compactLinkRenderer;
-    if (row?.icon?.iconType !== 'SLOW_MOTION_VIDEO') continue;
+    // YouTube TV moved the Speed row from SLOW_MOTION_VIDEO to SPEEDOMETER
+    // (ported from TizenTube #697); match both so either frontend works.
+    if (!SPEED_ICONS.has(row?.icon?.iconType)) continue;
     if (row.subtitle) row.subtitle.simpleText = t('player.withTizenTube');
     row.serviceEndpoint = { signalAction: { customAction: { action:'TT_SPEED_SETTINGS_SHOW', parameters:[] } } };
   }

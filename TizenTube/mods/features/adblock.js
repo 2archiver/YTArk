@@ -1,5 +1,5 @@
 import { configRead } from '../config.js';
-import { removeAdSlotRenderers } from './adRendererPolicy.js';
+import { stripAdSlotsFromResponse } from './adRendererPolicy.js';
 import Chapters from '../ui/chapters.js';
 import resolveCommand from '../resolveCommand.js';
 import { timelyAction, longPressData, MenuServiceItemRenderer, ShelfRenderer, TileRenderer, ButtonRenderer } from '../ui/ytUI.js';
@@ -77,29 +77,20 @@ JSON.parse = function () {
       }
     }
 
-    // Drop "masthead" ad from home screen
+    // Home screen ads: the masthead banner and sponsored tiles arrive as
+    // adSlotRenderer entries. Strip them from every list the response carries
+    // (first page, rows loaded while scrolling, tabs, grids and watch-next
+    // shelves) so Home is ad-free on every visit, not only its first page.
+    // Sign-in/feed nudges are not touched: the TV frontend can place its
+    // "Continue as guest" action in the same renderer family.
+    if (adBlockEnabled) {
+      stripAdSlotsFromResponse(r);
+    }
+
     if (
       r?.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.content
         ?.sectionListRenderer?.contents
     ) {
-      // Do not remove sign-in/feed nudges here. The TV frontend can place its
-      // "Continue as guest" action in the same renderer family.
-
-      if (adBlockEnabled) {
-        r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents =
-          removeAdSlotRenderers(
-            r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents
-          );
-
-        for (const shelve of r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents) {
-          if (shelve.shelfRenderer && shelve.shelfRenderer.content?.horizontalListRenderer?.items) {
-            shelve.shelfRenderer.content.horizontalListRenderer.items = removeAdSlotRenderers(
-              shelve.shelfRenderer.content.horizontalListRenderer.items
-            );
-          }
-        }
-      }
-
       processShelves(r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents);
     }
 
@@ -388,8 +379,13 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
 
 
 function processShelves(shelves, shouldAddPreviews = true) {
-  for (const shelve of shelves) {
-    if (shelve.shelfRenderer) {
+  // Walk backwards: hidden Shorts shelves are spliced out of this array, and a
+  // forward for...of skipped the row after each removed shelf (that row got no
+  // HQ thumbnails, long press, previews or watched-video hiding, and a second
+  // Shorts shelf right after the first stayed visible).
+  for (let index = shelves.length - 1; index >= 0; index -= 1) {
+    const shelve = shelves[index];
+    if (shelve?.shelfRenderer) {
       if (!shelve.shelfRenderer.tvhtml5Style) shelve.shelfRenderer.tvhtml5Style = { effects: {} };
       // One positive layout control: "Enable shrunken thumbnails"
       // keeps shelf thumbnails smaller and consistently sized (they
@@ -412,7 +408,7 @@ function processShelves(shelves, shouldAddPreviews = true) {
       shelve.shelfRenderer.content.horizontalListRenderer.items = hideVideo(shelve.shelfRenderer.content.horizontalListRenderer.items);
       if (!configRead('enableShorts')) {
         if (shelve.shelfRenderer.tvhtml5ShelfRendererType === 'TVHTML5_SHELF_RENDERER_TYPE_SHORTS') {
-          shelves.splice(shelves.indexOf(shelve), 1);
+          shelves.splice(index, 1);
           continue;
         }
         shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => item.tileRenderer?.tvhtml5ShelfRendererType !== 'TVHTML5_TILE_RENDERER_TYPE_SHORTS');

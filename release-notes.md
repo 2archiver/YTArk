@@ -1,5 +1,5 @@
-Clearer, lighter Liquid Glass and a joined player bar.
+Ad-free Home on every visit and maintenance fixes.
 
-- Quality notice is see-through again.
-- Less lag.
-- Joined glass player bar.
+- Home screen ads are blocked consistently.
+- No empty rows where ads were.
+- Every shelf is set up when Shorts are hidden.

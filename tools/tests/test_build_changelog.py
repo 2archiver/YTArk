@@ -19,6 +19,7 @@ import validate_release  # noqa: E402
 
 # Every stable release published on GitHub (gh release list), newest first.
 PUBLISHED = [
+    ("4.6.1", "v4.6.1", "2026-12-12", 4060100, "s52"),
     ("4.6.0", "v4.6.0", "2026-12-12", 4060000, "s51"),
     ("4.5.1", "v4.5.1", "2026-12-11", 4050100, "s50"),
     ("4.4.3", "v4.4.3", "2026-11-03", 4040300, "s48"),

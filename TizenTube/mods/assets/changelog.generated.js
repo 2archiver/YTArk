@@ -4,20 +4,66 @@ export const YTARK_CHANGELOG = {
   "schema": 1,
   "source": "CHANGELOG.md",
   "summaryFallback": "No short highlights available for this version.",
-  "sourceSha256": "df4cffa3d5e58615fe75b489438e0c3dc78c9768c5ed4fd879084a98eb2cf2f3",
+  "sourceSha256": "14aaccb9df69806f5d7dd539b402b15809804bf3f27deecaadc4fd827b3c4c37",
   "entries": [
     {
-      "version": "4.6.1",
-      "display": "4.6.1",
+      "version": "4.7.0",
+      "display": "4.7",
       "status": "unreleased",
       "date": null,
       "publishedAt": null,
+      "tag": "v4.7.0",
+      "versionCode": 4070000,
+      "scriptTag": "s53",
+      "title": "YTArk 4.7",
+      "releaseUrl": null,
+      "facts": "Not yet published. Candidate tag v4.7.0 · versionCode 4070000 · userscript s53 · TizenTubeCobalt v2.0.3.",
+      "summary": "Ad-free Home on every visit and maintenance fixes.",
+      "sections": [
+        {
+          "heading": "Fixed",
+          "items": [
+            "Home screen ads are blocked consistently. YouTube TV sends the Home banner and sponsored tiles as ad slots. Up to 4.6.1 YTArk removed them only from the first page of Home, so ads still came through in rows that load as you scroll, in shelves that load more tiles, and on tabbed and grid pages. Ad slots are now removed from every list a browse, scroll, search or up-next response carries.",
+            "No empty rows where ads were. A shelf that held nothing but ads is now removed instead of left as a blank row the D-pad could land on.",
+            "Every shelf is set up when Shorts are hidden. With Shorts hidden, the shelf right after a removed Shorts shelf was skipped: it missed HQ thumbnails, long press, previews and watched-video hiding, and a second Shorts shelf straight after the first stayed visible. Every shelf is now processed.",
+            "Speed in the playback settings menu. YouTube TV now shows the Speed row with a speedometer icon instead of the slow-motion icon, so YTArk stopped recognising it and its own speed menu did not open from there. Both icons are now matched, ported from TizenTube's fix for the same change (reisxd/TizenTube #697)."
+          ]
+        },
+        {
+          "heading": "Changed",
+          "items": [
+            "Speed button icon. The player's extra Speed button now uses the speedometer icon, matching YouTube TV's own Speed row, as in the same TizenTube fix.",
+            "One ad filter for every list. Home ad removal now lives in one place (features/adRendererPolicy.js) and runs once per response, before shelves are processed, instead of a separate pass for the first page only."
+          ]
+        },
+        {
+          "heading": "Validation",
+          "items": [
+            "Host tests cover ad slots on the first page, scroll continuations, shelf and grid continuations, tabs, search and up-next, guest and sign-in rows being kept, ad-only shelves being dropped, and the Speed row under both icons.",
+            "The TizenTubeCobalt base stays at v2.0.3, the newest upstream release; TizenTube's latest userscript changes up to 2026-10-17 were checked and its speed-menu fix is the one ported."
+          ]
+        },
+        {
+          "heading": "Known limitations",
+          "items": [
+            "Physical-TV checks of Home ad blocking, the Speed row and the Shorts shelf fix are NOT RUN.",
+            "Only ads YouTube sends as ad slots are removed. If YouTube sends a sponsored tile under another renderer, it is not caught."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "4.6.1",
+      "display": "4.6.1",
+      "status": "published",
+      "date": "2026-12-12",
+      "publishedAt": "2026-12-12T13:53Z",
       "tag": "v4.6.1",
       "versionCode": 4060100,
       "scriptTag": "s52",
       "title": "YTArk 4.6.1",
-      "releaseUrl": null,
-      "facts": "Not yet published. Candidate tag v4.6.1 · versionCode 4060100 · userscript s52 · TizenTubeCobalt v2.0.3.",
+      "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.6.1",
+      "facts": "Published 2026-12-12 13:53 UTC as YTArk 4.6.1 · tag v4.6.1 · versionCode 4060100 · userscript s52 · TizenTubeCobalt v2.0.3.",
       "summary": "Clearer, lighter Liquid Glass and a joined player bar.",
       "sections": [
         {

@@ -20,6 +20,15 @@ test('reopening a cached playback menu does not grow rows or duplicate actions',
   assert.equal(items.some(x=>x.compactLinkRenderer?.itemId==='ytark-playback-enter_pip'),false);
   assert.equal(patchPlaybackMenu(undefined,{buttonItem,t:x=>x}),false);
 });
+test('the Speed row is patched under both the old and the current YouTube TV icon', () => {
+  for (const iconType of ['SLOW_MOTION_VIDEO', 'SPEEDOMETER']) {
+    const items = [{compactLinkRenderer:{icon:{iconType},subtitle:{simpleText:'Speed'}}}];
+    patchPlaybackMenu(items,{buttonItem,t:x=>x});
+    const speed = items.find(x=>x.compactLinkRenderer?.icon?.iconType===iconType);
+    assert.equal(speed.compactLinkRenderer.subtitle.simpleText,'player.withTizenTube');
+    assert.equal(speed.compactLinkRenderer.serviceEndpoint.signalAction.customAction.action,'TT_SPEED_SETTINGS_SHOW');
+  }
+});
 test('player constructor AST is parsed once across repeated control construction', () => {
   function Original() {
     this.settings=function(){return [{type:'TRANSPORT_CONTROLS_BUTTON_TYPE_PLAYBACK_SETTINGS'},

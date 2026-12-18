@@ -22,9 +22,33 @@ Conventions:
 - Capabilities inherited from TizenTube and TizenTubeCobalt are listed under
   "Upstream base and inherited capabilities", not as YTArk additions.
 
-## [4.6.1] — Unreleased
+## [4.7.0] — Unreleased
 
-> Not yet published. Candidate tag `v4.6.1` · versionCode 4060100 · userscript `s52` · TizenTubeCobalt v2.0.3.
+> Not yet published. Candidate tag `v4.7.0` · versionCode 4070000 · userscript `s53` · TizenTubeCobalt v2.0.3.
+
+Ad-free Home on every visit and maintenance fixes.
+
+### Fixed
+- **Home screen ads are blocked consistently.** YouTube TV sends the Home banner and sponsored tiles as ad slots. Up to 4.6.1 YTArk removed them only from the first page of Home, so ads still came through in rows that load as you scroll, in shelves that load more tiles, and on tabbed and grid pages. Ad slots are now removed from every list a browse, scroll, search or up-next response carries.
+- **No empty rows where ads were.** A shelf that held nothing but ads is now removed instead of left as a blank row the D-pad could land on.
+- **Every shelf is set up when Shorts are hidden.** With Shorts hidden, the shelf right after a removed Shorts shelf was skipped: it missed HQ thumbnails, long press, previews and watched-video hiding, and a second Shorts shelf straight after the first stayed visible. Every shelf is now processed.
+- **Speed in the playback settings menu.** YouTube TV now shows the Speed row with a speedometer icon instead of the slow-motion icon, so YTArk stopped recognising it and its own speed menu did not open from there. Both icons are now matched, ported from TizenTube's fix for the same change (reisxd/TizenTube #697).
+
+### Changed
+- **Speed button icon.** The player's extra Speed button now uses the speedometer icon, matching YouTube TV's own Speed row, as in the same TizenTube fix.
+- **One ad filter for every list.** Home ad removal now lives in one place (`features/adRendererPolicy.js`) and runs once per response, before shelves are processed, instead of a separate pass for the first page only.
+
+### Validation
+- Host tests cover ad slots on the first page, scroll continuations, shelf and grid continuations, tabs, search and up-next, guest and sign-in rows being kept, ad-only shelves being dropped, and the Speed row under both icons.
+- The TizenTubeCobalt base stays at v2.0.3, the newest upstream release; TizenTube's latest userscript changes up to 2026-10-17 were checked and its speed-menu fix is the one ported.
+
+### Known limitations
+- Physical-TV checks of Home ad blocking, the Speed row and the Shorts shelf fix are NOT RUN.
+- Only ads YouTube sends as ad slots are removed. If YouTube sends a sponsored tile under another renderer, it is not caught.
+
+## [4.6.1] — 2026-12-12
+
+> Published 2026-12-12 13:53 UTC as [YTArk 4.6.1](https://github.com/2archiver/YTArk/releases/tag/v4.6.1) · tag `v4.6.1` · versionCode 4060100 · userscript `s52` · TizenTubeCobalt v2.0.3.
 
 Clearer, lighter Liquid Glass and a joined player bar.
 
