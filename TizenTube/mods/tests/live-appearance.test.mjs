@@ -3,157 +3,143 @@ import assert from 'node:assert/strict';
 import { createLiveAppearance } from '../ui/liveAppearance.js';
 import { createDocument, FakeElement, FakeMutationObserver } from './helpers/fake-dom.mjs';
 
-test('semantic TV components are themed without knowing any obfuscated classes and restore on opt-out', () => {
-  const d=createDocument();d.body.className='WEB_PAGE_TYPE_BROWSE';
-  const guide=new FakeElement('ytlr-guide-response',d);guide.setAttribute('class','obfuscated-a');d.body.appendChild(guide);
-  const browse=new FakeElement('ytlr-tv-browse-renderer',d);browse.setAttribute('class','obfuscated-b');d.body.appendChild(browse);
-  const video=new FakeElement('video',d);video.style.setProperty('background-color','rgb(17, 34, 51)');d.body.appendChild(video);
-  const image=new FakeElement('img',d);d.body.appendChild(image);
-  const stage=new FakeElement('yt-unified-overlay-stage',d);d.body.appendChild(stage);
-  const boundedPanel=new FakeElement('div',d);boundedPanel.setAttribute('class','ytLrOverlayPanelRendererContent');boundedPanel.__rectWidth=700;boundedPanel.__rectHeight=800;d.body.appendChild(boundedPanel);
-  const fullscreenPanel=new FakeElement('div',d);fullscreenPanel.setAttribute('class','ytLrOverlayPanelRendererContent');fullscreenPanel.__rectWidth=1920;fullscreenPanel.__rectHeight=1080;d.body.appendChild(fullscreenPanel);
-  const tabList=new FakeElement('div',d);tabList.setAttribute('role','tablist');d.body.appendChild(tabList);
-  const tab=new FakeElement('button',d);tab.setAttribute('role','tab');tab.setAttribute('aria-selected','true');tabList.appendChild(tab);
-  guide.style.setProperty('background-color','rgb(15, 15, 15)');
-  guide.style.setProperty('background-image','linear-gradient(to right, #333, transparent)');
-  const settings={oledBlack:true,liquidGlass:false};
-  const tasks=[];const w={MutationObserver:FakeMutationObserver,requestAnimationFrame:fn=>{tasks.push(fn);return tasks.length;},cancelAnimationFrame:()=>{},innerWidth:1920,innerHeight:1080,CSS:{supports:()=>true}};
-  const theme=createLiveAppearance({documentObject:d,windowObject:w,read:key=>settings[key]});
-  theme.start();theme.apply();
-  assert.equal(guide.style.getPropertyValue('background-color'),'rgb(0, 0, 0)');
-  assert.equal(browse.style.getPropertyValue('background-color'),'rgb(0, 0, 0)');
-  assert.equal(guide.style.getPropertyValue('background-image'),'none');
-  assert.equal(video.style.getPropertyValue('background-color'),'rgb(17, 34, 51)');
-  assert.equal(stage.style.getPropertyValue('background-color'),'');
-  assert.equal(boundedPanel.style.getPropertyValue('background-color'),'rgb(0, 0, 0)');
-  assert.equal(fullscreenPanel.style.getPropertyValue('background-color'),'');
-  settings.liquidGlass=true;theme.apply();
-  // OLED + glass, Balanced clarity, blur supported: clear near-black glass
-  // with only a light blur (4.6.0's 24px blur was laggy on a real TV).
-  assert.equal(guide.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.44)');
-  assert.equal(guide.style.getPropertyValue('backdrop-filter'),'blur(8px)');
-  assert.match(guide.style.getPropertyValue('box-shadow'),/inset 0 1px 0 rgba\(255, 255, 255, 0.55\)/);
-  assert.equal(guide.getAttribute('data-ytark-glass'),'true');
-  assert.equal(guide.style.getPropertyValue('box-sizing'),'');
-  assert.equal(guide.style.getPropertyValue('border-top-width'),'');
-  assert.equal(tabList.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.44)');
-  assert.equal(tab.style.getPropertyValue('background-color'),'rgba(255, 255, 255, 0.18)');
-  assert.equal(tab.style.getPropertyValue('backdrop-filter'),'none');
-  assert.equal(tab.style.getPropertyValue('box-sizing'),'');
-  // Side-panel pop-ups off the player (YTArk Settings) keep the 4.6.0 look
-  // the owner asked to keep: 24px blur, 0.42 tint (+0.08 OLED), big rim.
-  assert.equal(boundedPanel.style.getPropertyValue('background-color'),'rgba(0, 0, 0, 0.5)');
-  assert.equal(boundedPanel.style.getPropertyValue('backdrop-filter'),'blur(24px) saturate(175%) brightness(0.94)');
-  assert.match(boundedPanel.style.getPropertyValue('box-shadow'),/0 1rem 2\.5rem rgba\(0, 0, 0, 0\.32\)/);
-  assert.equal(boundedPanel.style.getPropertyValue('border-top-width'),'');
-  assert.equal(boundedPanel.style.getPropertyValue('box-sizing'),'');
-  assert.equal(boundedPanel.style.getPropertyValue('padding'),'');
-  assert.equal(fullscreenPanel.style.getPropertyValue('background-color'),'');
-  const previous=theme.status().managedNodes;
-  for(let i=0;i<25;i++)theme.apply();
-  assert.equal(theme.status().managedNodes,previous);
-  settings.oledBlack=false;settings.liquidGlass=false;theme.apply();
-  assert.equal(guide.style.getPropertyValue('background-color'),'rgb(15, 15, 15)');
-  assert.equal(boundedPanel.style.getPropertyValue('background-color'),'');
-  assert.equal(tabList.style.getPropertyValue('background-color'),'');
-  assert.equal(guide.style.getPropertyValue('border-top-color'),'');
-  assert.equal(guide.style.getPropertyValue('background-image'),'linear-gradient(to right, #333, transparent)');
-  assert.equal(theme.status().managedNodes,0);
-  assert.equal(guide.getAttribute('data-ytark-glass'),null);
-  theme.destroy();
-});
+const SURFACE = 'data-ytark-surface';
 
-function watchPage({ settings, blur = true, height = 1080 } = {}) {
-  const d=createDocument();d.body.className='WEB_PAGE_TYPE_WATCH';
-  const toast=new FakeElement('yt-overlay-toast-renderer',d);d.body.appendChild(toast);
-  const menu=new FakeElement('div',d);menu.setAttribute('class','ytLrOverlayPanelRendererContent');menu.__rectWidth=640;menu.__rectHeight=700;d.body.appendChild(menu);
-  const video=new FakeElement('video',d);d.body.appendChild(video);
-  const w={MutationObserver:FakeMutationObserver,requestAnimationFrame:fn=>1,cancelAnimationFrame:()=>{},innerWidth:1920,innerHeight:height,CSS:{supports:()=>blur}};
-  const theme=createLiveAppearance({documentObject:d,windowObject:w,read:key=>settings[key]});
-  return { d, toast, menu, video, theme };
+function page({ settings = { liquidGlass: true }, styles = new Map() } = {}) {
+  const d = createDocument();
+  d.body.className = 'WEB_PAGE_TYPE_BROWSE';
+  const frames = []; const timers = []; let clock = 0; let rects = 0;
+  const w = {
+    MutationObserver: FakeMutationObserver, innerWidth: 1920, innerHeight: 1080,
+    requestAnimationFrame: fn => frames.push(fn), cancelAnimationFrame: () => {},
+    setTimeout: (fn, ms) => timers.push({ fn, at: clock + ms }), clearTimeout: id => { if (timers[id - 1]) timers[id - 1].fn = null; },
+    performance: { now: () => clock }, CSS: { supports: () => true },
+    getComputedStyle: node => styles.get(node) || { backgroundColor: 'rgba(0, 0, 0, 0)', borderTopLeftRadius: '0px', getPropertyValue: () => '1' },
+  };
+  const add = (tag, { parent = d.body, width = 0, height = 0, className = '' } = {}) => {
+    const node = new FakeElement(tag, d);
+    if (className) node.setAttribute('class', className);
+    node.__rectWidth = width; node.__rectHeight = height;
+    const measure = node.getBoundingClientRect.bind(node);
+    node.getBoundingClientRect = () => { rects += 1; return measure(); };
+    parent.appendChild(node);
+    return node;
+  };
+  const live = createLiveAppearance({ documentObject: d, windowObject: w, read: key => settings[key] });
+  const observer = () => FakeMutationObserver.instances.filter(item => item.active && item.root === d.body).at(-1);
+  return {
+    d, w, add, live, settings, frames, observer,
+    label: node => node.getAttribute(SURFACE),
+    flushFrames() { for (const fn of frames.splice(0)) fn(); },
+    advance(ms) {
+      clock += ms;
+      for (const timer of [...timers]) if (timer.fn && timer.at <= clock) { const { fn } = timer; timer.fn = null; fn(); }
+    },
+    get measured() { return rects; },
+  };
 }
 
-test('the quality notice and player menus are clear tint with no blur on the watch page, as in 4.4.3', () => {
-  const settings={liquidGlass:true,liquidGlassClarity:'clear'};
-  const { toast, menu, video, theme }=watchPage({ settings });
-  theme.apply();
-  for (const node of [toast, menu]) {
-    const color=node.style.getPropertyValue('background-color');
-    const alpha=Number(color.match(/rgba\([^)]*,\s*([0-9.]+)\)/)[1]);
-    assert.ok(alpha <= 0.3, `${node.tagName} should be clear glass, got ${color}`);
-    // Blur over the separate video surface read as a solid box on the TV.
-    assert.equal(node.style.getPropertyValue('backdrop-filter'),'none');
-    assert.equal(node.style.getPropertyValue('text-shadow'),'0 1px 2px rgba(0, 0, 0, 0.55)');
+test('a bounded side pop-up is labelled, its fullscreen host and media never are', () => {
+  const p = page();
+  const host = p.add('ytlr-overlay-panel-renderer', { width: 1920, height: 1080 });
+  const side = p.add('div', { parent: host, width: 640, height: 900 });
+  const header = p.add('ytlr-overlay-panel-header-renderer', { parent: side, width: 580, height: 80 });
+  const fullscreen = p.add('div', { className: 'ytLrOverlayPanelRendererContent', width: 1920, height: 1080 });
+  const bounded = p.add('div', { className: 'ytLrOverlayTwoPanelRendererActionPanel', width: 700, height: 800 });
+  const video = p.add('video', { width: 1920, height: 1080 });
+  p.live.sync();
+  assert.equal(p.label(side), 'panel');
+  assert.equal(p.label(bounded), 'panel');
+  for (const node of [host, header, fullscreen, video]) assert.equal(p.label(node), null);
+  // Painting is the stylesheet's job: no inline style is ever written.
+  for (const node of [side, bounded, host]) assert.equal(node.style.values.size, 0);
+  p.settings.liquidGlass = false; p.live.sync();
+  assert.equal(p.label(side), null);
+  assert.equal(p.observer(), undefined, 'nothing observes the page with both themes off');
+});
+
+test('a pop-up that is still sliding in is labelled once it has a size', () => {
+  const p = page();
+  const side = p.add('div', { className: 'ytLrOverlayPanelRendererContent' });
+  p.live.sync();
+  assert.equal(p.label(side), null);
+  side.__rectWidth = 640; side.__rectHeight = 900;
+  p.advance(200);
+  assert.equal(p.label(side), 'panel');
+});
+
+test('scrolling costs one check per frame and measures nothing already labelled', () => {
+  const p = page();
+  const side = p.add('div', { width: 640, height: 900 });
+  p.add('ytlr-overlay-panel-header-renderer', { parent: side, width: 580, height: 80 });
+  p.add('ytlr-guide-response', { width: 156, height: 1080 });
+  p.live.sync();
+  const before = p.measured;
+  let writes = 0;
+  const setAttribute = side.setAttribute.bind(side);
+  side.setAttribute = (...args) => { writes += 1; setAttribute(...args); };
+  for (let step = 0; step < 50; step += 1) {
+    for (let burst = 0; burst < 6; burst += 1) p.observer().callback([{ type: 'childList', target: p.d.body, addedNodes: [], removedNodes: [] }]);
+    assert.equal(p.frames.length, 1, 'a burst of changes is one frame of work');
+    p.flushFrames();
   }
-  assert.equal(video.style.getPropertyValue('background-color'),'');
-  assert.equal(video.style.getPropertyValue('backdrop-filter'),'');
-  settings.liquidGlass=false;theme.apply();
-  assert.equal(toast.style.getPropertyValue('text-shadow'),'');
-  assert.equal(toast.style.getPropertyValue('background-color'),'');
-  theme.destroy();
+  assert.equal(p.measured, before, 'no layout is forced for known surfaces');
+  assert.equal(writes, 0);
 });
 
-test('clarity levels order from clear to frosted and a missing blur keeps the glass clear', () => {
-  const alphaOf=(clarity, blur=true, liquidGlassBlur=true)=>{
-    const settings={liquidGlass:true,liquidGlassClarity:clarity,liquidGlassBlur};
-    // The toast: side panels off the player keep the 4.6.0 recipe (below).
-    const { toast, theme }=watchPage({ settings, blur });
-    const d=toast.ownerDocument; d.body.className='WEB_PAGE_TYPE_BROWSE';
-    theme.apply();
-    const color=toast.style.getPropertyValue('background-color');
-    const filter=toast.style.getPropertyValue('backdrop-filter');
-    theme.destroy();
-    return { alpha:Number(color.match(/([0-9.]+)\)$/)[1]), filter };
-  };
-  const clear=alphaOf('clear'), balanced=alphaOf('balanced'), frosted=alphaOf('frosted');
-  assert.ok(clear.alpha < balanced.alpha && balanced.alpha < frosted.alpha);
-  const unsupported=alphaOf('balanced', false);
-  assert.equal(unsupported.filter,'none');
-  assert.equal(unsupported.alpha, balanced.alpha, 'no blur must not turn glass into a solid box (4.6.0 went to 84%)');
-  assert.equal(balanced.filter,'blur(6px)');
-  const switchedOff=alphaOf('balanced', true, false);
-  assert.equal(switchedOff.filter,'none');
-  assert.equal(switchedOff.alpha, unsupported.alpha);
-  assert.equal(alphaOf('nonsense').alpha, balanced.alpha);
+test('the sidebar: inner body painted, outer element cleared, wide hosts kept as a fade', () => {
+  const p = page();
+  const guide = p.add('ytlr-guide-response', { width: 1920, height: 1080 });
+  const body = p.add('div', { parent: guide, className: 'ytLrGuideResponseContainer', width: 420, height: 1080 });
+  p.live.sync();
+  assert.equal(p.label(body), 'sidebar');
+  assert.equal(p.label(guide), 'clear');
+  assert.equal(p.d.documentElement.classList.contains('ytark-sidebar-states'), false, 'open or closed is not known yet');
+  guide.addClass('ytLrGuideResponseCollapsed');
+  p.live.scan();
+  assert.equal(p.d.documentElement.classList.contains('ytark-sidebar-states'), true);
+  // The frontend rebuilds the inner element.
+  body.detach();
+  const rebuilt = p.add('div', { parent: guide, className: 'ytLrGuideResponseContainer', width: 420, height: 1080 });
+  p.live.scan();
+  assert.equal(p.label(rebuilt), 'sidebar');
+
+  const wide = page();
+  const host = wide.add('ytlr-guide-response', { width: 1200, height: 1080 });
+  wide.live.sync();
+  assert.equal(wide.label(host), 'sidebar-wide', 'never a pane over the content');
 });
 
-test('the YTArk Settings pop-up off the player keeps the 4.6.0 glass the owner liked', () => {
-  const look=(clarity, blur=true)=>{
-    const settings={liquidGlass:true,liquidGlassClarity:clarity};
-    const { d, menu, theme }=watchPage({ settings, blur });
-    d.body.className='WEB_PAGE_TYPE_BROWSE';theme.apply();
-    const result={ color:menu.style.getPropertyValue('background-color'), filter:menu.style.getPropertyValue('backdrop-filter') };
-    d.body.className='WEB_PAGE_TYPE_WATCH';theme.apply();
-    result.watchFilter=menu.style.getPropertyValue('backdrop-filter');
-    theme.destroy();
-    return result;
-  };
-  assert.deepEqual(look('balanced'),{ color:'rgba(16, 20, 28, 0.42)', filter:'blur(24px) saturate(175%) brightness(0.94)', watchFilter:'none' });
-  assert.equal(look('clear').filter,'blur(18px) saturate(175%) brightness(0.94)');
-  assert.equal(look('frosted').color,'rgba(16, 20, 28, 0.58)');
-  assert.deepEqual(look('balanced', false),{ color:'rgba(16, 20, 28, 0.84)', filter:'none', watchFilter:'none' });
+test('round grey buttons get glass once the page is still; other buttons do not', () => {
+  const styles = new Map();
+  const p = page({ styles });
+  const look = (backgroundColor, borderTopLeftRadius) => ({ backgroundColor, borderTopLeftRadius, getPropertyValue: () => '1' });
+  const pill = p.add('ytlr-button', { width: 72, height: 72 }); styles.set(pill, look('rgba(255, 255, 255, 0.1)', '36px'));
+  const outer = p.add('ytlr-button', { width: 140, height: 72 });
+  const inner = p.add('yt-button-container', { parent: outer, width: 140, height: 72 }); styles.set(inner, look('rgba(255, 255, 255, 0.1)', '36px'));
+  const focused = p.add('ytlr-button', { width: 140, height: 72 }); styles.set(focused, look('rgb(241, 241, 241)', '36px'));
+  const square = p.add('ytlr-button', { width: 140, height: 72 }); styles.set(square, look('rgba(255, 255, 255, 0.1)', '4px'));
+  const bar = p.add('ytlr-player-actions-container', { width: 1600, height: 72 });
+  const transport = p.add('ytlr-button', { parent: bar, width: 72, height: 72 }); styles.set(transport, look('rgba(255, 255, 255, 0.1)', '36px'));
+  p.live.sync();
+  assert.equal(p.label(pill), null, 'not while the page may still be moving');
+  p.advance(400); p.advance(400);
+  assert.equal(p.label(pill), 'control');
+  assert.equal(p.label(inner), 'control');
+  for (const node of [outer, focused, square, transport]) assert.equal(p.label(node), null);
 });
 
-test('the player bar needs no runtime measuring and the balanced watch tint stays clear', () => {
-  const settings={liquidGlass:true,liquidGlassPlayerDock:true};
-  const { d, menu, theme }=watchPage({ settings });
-  theme.apply();
-  assert.equal(theme.status().dock,true);
-  assert.equal(d.documentElement.style.getPropertyValue('--ytark-dock-top'),'');
-  assert.equal(menu.style.getPropertyValue('background-color'),'rgba(16, 20, 28, 0.34)');
-  settings.liquidGlassPlayerDock=false;theme.apply();
-  assert.equal(theme.status().dock,false);
-  theme.destroy();
-});
-
-test('reduced transparency gets a solid surface and no blur', () => {
-  const settings={liquidGlass:true};
-  const { menu, theme }=watchPage({ settings });
-  const w2={MutationObserver:FakeMutationObserver,innerWidth:1920,innerHeight:1080,CSS:{supports:()=>true},matchMedia:()=>({matches:true})};
-  theme.destroy();
-  const reduced=createLiveAppearance({documentObject:menu.ownerDocument,windowObject:w2,read:key=>settings[key]});
-  reduced.apply();
-  assert.equal(menu.style.getPropertyValue('background-color'),'rgb(20, 24, 32)');
-  assert.equal(menu.style.getPropertyValue('backdrop-filter'),'none');
-  reduced.destroy();
+test('OLED Black alone labels pop-ups and leaves sidebar and buttons to its own rules', () => {
+  const p = page({ settings: { oledBlack: true, liquidGlass: false } });
+  const side = p.add('div', { className: 'ytLrOverlayPanelRendererContent', width: 640, height: 900 });
+  const guide = p.add('ytlr-guide-response', { width: 156, height: 1080 });
+  p.live.sync();
+  assert.equal(p.label(side), 'panel');
+  assert.equal(p.label(guide), null);
+  p.settings.liquidGlass = true; p.live.sync();
+  assert.equal(p.label(guide), 'sidebar');
+  p.settings.liquidGlass = false; p.live.sync();
+  assert.equal(p.label(guide), null);
+  assert.equal(p.label(side), 'panel');
+  p.live.stop();
 });

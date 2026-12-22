@@ -1,5 +1,5 @@
-Ad-free Home on every visit and maintenance fixes.
+Home without the sponsored banner, and one faster Liquid Glass.
 
-- Home screen ads are blocked consistently.
-- No empty rows where ads were.
-- Every shelf is set up when Shorts are hidden.
+- The sponsored Home banner is removed.
+- Ads are found anywhere on a page.
+- The glass player bar is fully joined.

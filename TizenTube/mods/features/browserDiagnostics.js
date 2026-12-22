@@ -35,6 +35,7 @@ const EVENT_OUTCOMES = Object.freeze({
   'startup-navigation-skipped': ['already-home'],
   'startup-navigation-failed': ['failed'],
   'startup-navigation-cancelled': ['user-input'],
+  'home-feed-guard': ['filtered', 'reloaded', 'failed', 'stopped'],
   'startup-readiness-mode': [
     'faster', 'normal-disabled', 'normal-interrupted', 'normal-storage-unavailable', 'normal-fallback',
   ],

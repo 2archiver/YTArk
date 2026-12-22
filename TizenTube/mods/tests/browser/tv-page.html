@@ -1,0 +1,188 @@
+<!doctype html>
+<!--
+  A stand-in for the YouTube TV page, for tools/check_tv_page.mjs.
+
+  It is NOT YouTube's code. It copies what YTArk depends on: the semantic element
+  names, the order of events (Home is requested, parsed and drawn before the
+  load event, and the userscript only arrives on load), focus classes on every
+  ancestor of the focused element, a command resolver under window._yttv, and
+  rows that recycle their tiles while scrolling. Sizes follow a 1080p screenshot
+  of the app on a Google TV. Pictures are generated gradients.
+-->
+<html><head><meta charset="utf-8"><title>TV page</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#0f0f0f;color:#f1f1f1;font:500 26px Roboto,"Liberation Sans",Arial,sans-serif;overflow:hidden}
+#container{position:relative;width:1920px;height:1080px;background:#0f0f0f;overflow:hidden}
+body.WEB_PAGE_TYPE_WATCH,body.WEB_PAGE_TYPE_WATCH #container{background:transparent}
+ytlr-tv-browse-renderer,ytlr-tv-surface-content-renderer,ytlr-section-list-renderer,ytlr-horizontal-list-renderer,ytlr-guide-response,ytlr-search-bar,ytlr-text-box,ytlr-button,yt-button-container,ytlr-tile-renderer,ytlr-thumbnail-details,ytlr-overlay-panel-renderer,ytlr-overlay-panel-header-renderer,ytlr-watch-default,ytlr-player-actions-container,yt-overlay-toast-renderer,ytlr-account-selector{display:block}
+ytlr-tv-browse-renderer{position:absolute;inset:0;background:#0f0f0f}
+.photo{background:
+ radial-gradient(38% 60% at 72% 30%,#ffd9a0,transparent 70%),radial-gradient(30% 50% at 38% 66%,#e2584b,transparent 70%),
+ radial-gradient(26% 40% at 55% 20%,#5fc27e,transparent 72%),radial-gradient(40% 50% at 88% 78%,#3f7fd0,transparent 70%),
+ radial-gradient(20% 30% at 20% 30%,#c9a6ff,transparent 70%),linear-gradient(135deg,#22403a,#6b4a2b 60%,#1c2740)}
+.hero{position:absolute;left:156px;right:0;top:0;height:900px}
+.hero .art{position:absolute;inset:0;-webkit-mask-image:linear-gradient(90deg,transparent 3%,#000 45%),linear-gradient(0deg,transparent 2%,#000 30%);-webkit-mask-composite:source-in}
+.hero h1{position:absolute;left:0;top:600px;margin:0;font-size:36px}.hero p{position:absolute;left:0;top:650px;margin:0;color:#aaa;font-size:24px}.hero p b{color:#fff}
+.hero .actions{position:absolute;left:0;top:723px;display:flex;gap:24px}
+ytlr-button{height:72px;min-width:72px;border-radius:36px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;padding:0 32px;font-size:24px}
+ytlr-button.round{padding:0;width:72px}
+ytlr-button.zylon-focus,yt-button-container.zylon-focus{background:#f1f1f1;color:#0f0f0f}
+ytlr-search-bar{position:absolute;left:156px;top:66px;z-index:3;display:flex;gap:18px}
+.ytLrSearchVoiceMicButtonHost{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
+ytlr-text-box{width:620px;height:72px;border-radius:36px;background:rgba(255,255,255,.1);padding:18px 34px;font-size:32px;color:#ccc}
+.row{position:absolute;left:156px;right:0;height:420px}.row h2{margin:0 0 24px;font-size:28px;font-weight:500;color:#aaa}
+.track{position:relative;height:300px;transition:transform .2s ease-out;will-change:transform}
+ytlr-tile-renderer{position:absolute;top:0;width:528px;height:297px;border-radius:16px;overflow:hidden}
+ytlr-tile-renderer ytlr-thumbnail-details{position:absolute;inset:0}
+ytlr-guide-response{position:absolute;left:0;top:0;bottom:0;z-index:4}
+.ytLrGuideResponseContainer{width:420px;height:1080px;background:#212121;padding-top:200px}
+.ytLrGuideResponseCollapsed .ytLrGuideResponseContainer{width:156px;background:linear-gradient(90deg,#0f0f0f 40%,rgba(15,15,15,0))}
+.entry{height:78px;margin:0 24px;padding:0 30px;border-radius:39px;display:flex;align-items:center;gap:28px;white-space:nowrap;overflow:hidden;background:transparent}
+.entry i{flex:none;width:34px;height:34px;border:4px solid currentColor;border-radius:10px;opacity:.85}
+.ytLrGuideResponseCollapsed .entry span{display:none}
+[role=tablist]{position:absolute;left:156px;top:180px;z-index:3;display:flex;gap:8px;padding:8px}
+[role=tab]{height:64px;padding:0 34px;border-radius:32px;display:flex;align-items:center;background:rgba(255,255,255,.1)}
+[role=tab][aria-selected=true]{background:#f1f1f1;color:#0f0f0f}
+ytlr-overlay-panel-renderer{position:absolute;inset:0;z-index:9}
+.side{position:absolute;right:48px;top:48px;bottom:48px;width:690px;border-radius:28px;background:#212121;padding:36px;overflow:hidden}
+ytlr-overlay-panel-header-renderer{background:#212121;padding:4px 20px 28px;font-size:38px}ytlr-overlay-panel-header-renderer small{display:block;font-size:22px;color:#aaa;margin-top:8px}
+.side yt-button-container{display:flex;justify-content:space-between;height:86px;align-items:center;padding:0 30px;border-radius:43px;margin-bottom:8px;font-size:27px}
+.side small{color:#aaa}.side .zylon-focus small{color:#555}
+ytlr-watch-default{position:absolute;inset:0;z-index:2}.film{position:absolute;inset:0}
+ytlr-watch-default .title{position:absolute;left:80px;top:760px;font-size:44px}
+ytlr-watch-default .seek{position:absolute;left:80px;right:80px;top:868px;height:8px;border-radius:4px;background:linear-gradient(90deg,#f03 38%,rgba(255,255,255,.35) 38%)}
+ytlr-player-actions-container{position:absolute;left:80px;top:930px;height:72px;display:flex;gap:16px;border-radius:0}
+.segment{display:flex;border-radius:36px;background:rgba(255,255,255,.1)}.segment ytlr-button{background:transparent}
+.segment ytlr-button.zylon-focus{background:#f1f1f1}
+.avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(45deg,#e2584b,#ffd9a0)}
+yt-overlay-toast-renderer{position:absolute;left:80px;bottom:220px;z-index:10;padding:26px 40px;border-radius:16px;background:#212121;font-size:28px;min-width:300px}
+yt-overlay-toast-renderer small{display:block;color:#ccc;font-size:24px;margin-top:6px}
+ytlr-account-selector{position:absolute;inset:0;background:#0f0f0f;z-index:20}
+</style></head><body class="WEB_PAGE_TYPE_BROWSE"><div id="container"></div><script>
+'use strict';
+const $ = selector => document.querySelector(selector);
+const container = $('#container');
+const el = (tag, className = '', html = '', parent = null) => {
+  const node = document.createElement(tag); if (className) node.className = className; node.innerHTML = html;
+  if (parent) parent.appendChild(node); return node;
+};
+const hue = seed => `radial-gradient(60% 80% at ${seed * 37 % 100}% ${seed * 53 % 100}%,hsl(${seed * 67 % 360} 75% 62%),transparent),linear-gradient(120deg,hsl(${seed * 41 % 360} 55% 32%),hsl(${seed * 97 % 360} 60% 45%))`;
+
+// ---- responses -----------------------------------------------------------
+const tile = id => ({ tileRenderer: { style: 'TILE_STYLE_YTLR_DEFAULT', contentId: id, onSelectCommand: { watchEndpoint: { videoId: id } },
+  header: { tileHeaderRenderer: { thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/' + id }] } } },
+  metadata: { tileMetadataRenderer: { title: { simpleText: 'Video ' + id }, lines: [{ lineRenderer: { items: [{ lineItemRenderer: { text: { simpleText: 'Channel' } } }] } }] } } } });
+const shelf = (title, count, offset = 0) => ({ shelfRenderer: { title: { simpleText: title }, content: { horizontalListRenderer: { items: Array.from({ length: count }, (_, i) => tile(`v${offset + i}`)) } } } });
+const heroData = sponsored => ({ title: { simpleText: sponsored ? 'Tis the season for low prices' : 'Reef at night, live now' },
+  subtitle: { runs: sponsored ? [{ text: 'Sponsored', bold: true }, { text: ' \u2022 ' }, { text: 'An advertiser' }] : [{ text: 'Live', bold: true }, { text: ' \u2022 ' }, { text: 'A channel' }] } });
+const homeText = () => {
+  const mode = window.__hero || 'slot';
+  const ad = heroData(true);
+  const first = mode === 'slot' ? [{ adSlotRenderer: { fulfillmentContent: { tvHeroRenderer: ad } } }]
+    : mode === 'nested' ? [{ itemSectionRenderer: { contents: [{ adSlotRenderer: { fulfillmentContent: { tvHeroRenderer: ad } } }] } }]
+      : mode === 'unnamed' ? [{ tvHeroRenderer: ad }]
+        : mode === 'editorial' ? [{ tvHeroRenderer: heroData(false) }] : [];
+  return JSON.stringify({ responseContext: { serviceTrackingParams: [{ service: 'GFEEDBACK', params: [{ key: 'browse_id', value: 'FEtopics' }] }] },
+    contents: { tvBrowseRenderer: { content: { tvSurfaceContentRenderer: { content: { sectionListRenderer: { contents: [...first, shelf('Recommended', 24), shelf('Music', 12, 100)] } } } } } } });
+};
+
+// ---- drawing ---------------------------------------------------------------
+const app = window.app = { loads: 0, hero: null, focus: null };
+function focus(node) {
+  document.querySelectorAll('.zylon-focus').forEach(item => item.classList.remove('zylon-focus'));
+  for (let item = node; item && item !== document.body; item = item.parentElement) item.classList.add('zylon-focus');
+  app.focus = node; if (node.tabIndex < 0) node.tabIndex = 0; node.focus({ preventScroll: true });
+}
+const heroOf = entry => entry.tvHeroRenderer || entry.adSlotRenderer?.fulfillmentContent?.tvHeroRenderer
+  || (entry.itemSectionRenderer && entry.itemSectionRenderer.contents.map(heroOf).find(Boolean));
+function drawTile(track, index) {
+  const node = el('ytlr-tile-renderer', '', '<ytlr-thumbnail-details></ytlr-thumbnail-details>');
+  node.style.left = index * 564 + 'px'; node.firstChild.style.background = hue(index + 3); track.appendChild(node); return node;
+}
+function drawHome(response) {
+  document.body.className = 'WEB_PAGE_TYPE_BROWSE';
+  const rows = response.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents;
+  $('ytlr-tv-browse-renderer')?.remove();
+  const browse = el('ytlr-tv-browse-renderer', '', '<ytlr-tv-surface-content-renderer><ytlr-section-list-renderer></ytlr-section-list-renderer></ytlr-tv-surface-content-renderer>');
+  container.prepend(browse);
+  const list = browse.querySelector('ytlr-section-list-renderer');
+  const hero = rows.map(heroOf).find(Boolean);
+  app.hero = hero ? hero.title.simpleText : null;
+  let top = 190; let target = null;
+  if (hero) {
+    const node = el('div', 'hero', `<div class="art photo"></div><h1>${hero.title.simpleText}</h1><p>${hero.subtitle.runs.map(run => run.bold ? `<b>${run.text}</b>` : `<span>${run.text}</span>`).join('')}</p>`, list);
+    const actions = el('div', 'actions', '<ytlr-button>Watch</ytlr-button><ytlr-button class="round">\u22ee</ytlr-button>', node);
+    target = actions.firstChild; top = 890;
+  }
+  rows.filter(row => row.shelfRenderer).forEach((row, index) => {
+    const node = el('ytlr-horizontal-list-renderer', 'row', `<h2>${row.shelfRenderer.title.simpleText}</h2><div class="track"></div>`, list);
+    node.style.top = top + index * 420 + 'px';
+    const count = row.shelfRenderer.content.horizontalListRenderer.items.length;
+    const track = node.querySelector('.track'); track.dataset.count = count;
+    for (let i = 0; i < Math.min(5, count); i += 1) { const item = drawTile(track, i); if (!target) target = item; }
+  });
+  el('ytlr-search-bar', '', '<div class="ytLrSearchVoiceMicButtonHost">\u25c9</div><ytlr-text-box>Search</ytlr-text-box>', browse);
+  focus(target);
+}
+function drawGuide(open) {
+  $('ytlr-guide-response')?.remove();
+  const guide = el('ytlr-guide-response', open ? '' : 'ytLrGuideResponseCollapsed', '<div class="ytLrGuideResponseContainer"></div>', container);
+  for (const name of ['Search', 'Home', 'Shorts', 'Subscriptions', 'Library', 'Gaming', 'YTArk Settings', 'Settings']) el('yt-button-container', 'entry', `<i></i><span>${name}</span>`, guide.firstChild);
+  return guide;
+}
+async function loadHome() {
+  const text = homeText();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  drawHome(JSON.parse(text)); app.loads += 1;
+}
+const services = new Map([['PlayerService', { loadedPlaybackConfig: null, loadVideo() {} }], ['PlaybackPreviewService', { start() {}, stop() {} }]]);
+window._yttv = { registry: { mappings: services, get: name => services.get(name) }, app: { instance: { resolveCommand(command) {
+  if (command?.signalAction?.signal === 'SOFT_RELOAD_PAGE') loadHome();
+  return true;
+} } } };
+location.hash = '#/';
+
+// ---- scenes ----------------------------------------------------------------
+window.scenes = {
+  home() { drawGuide(false); },
+  sidebar() { const guide = drawGuide(true); focus(guide.querySelectorAll('.entry')[1]); },
+  tabs() { el('div', '', '<div role="tab" aria-selected="true">All</div><div role="tab">Music</div><div role="tab">Live</div><div role="tab">Gaming</div>', $('ytlr-tv-browse-renderer')).setAttribute('role', 'tablist'); },
+  settings() {
+    const host = el('ytlr-overlay-panel-renderer', '', '', container);
+    const side = el('div', 'side', '<ytlr-overlay-panel-header-renderer>YTArk Settings<small>Playback, appearance, privacy and updates</small></ytlr-overlay-panel-header-renderer>', host);
+    for (const [name, value] of [['Playback', ''], ['Appearance', ''], ['Liquid Glass', 'On'], ['OLED Black', 'Off'], ['Privacy', ''], ['Navigation', ''], ['Updates', '']]) el('yt-button-container', '', `<span>${name}</span><small>${value}</small>`, side);
+    focus(side.querySelectorAll('yt-button-container')[2]); return host;
+  },
+  paused() {
+    document.body.className = 'WEB_PAGE_TYPE_WATCH';
+    $('ytlr-tv-browse-renderer')?.remove(); $('ytlr-guide-response')?.remove();
+    const watch = el('ytlr-watch-default', '', '<div class="film photo"></div><div class="title">A paused video</div><div class="seek"></div>', container);
+    const bar = el('ytlr-player-actions-container', '', '', watch);
+    bar.innerHTML = '<ytlr-button class="round"><div class="avatar"></div></ytlr-button><ytlr-button>Description</ytlr-button><ytlr-button>Subscribe</ytlr-button><ytlr-button class="round">\u25c0\u25c0</ytlr-button><ytlr-button class="round">\u25b6</ytlr-button><ytlr-button class="round">\u25b6\u25b6</ytlr-button><div class="segment"><ytlr-button class="round">\u2191</ytlr-button><ytlr-button class="round">\u2193</ytlr-button></div><ytlr-button class="round">CC</ytlr-button><ytlr-button class="round">\u2699</ytlr-button>';
+    focus(bar.children[4]);
+  },
+  toast() { el('yt-overlay-toast-renderer', '', 'Quality<small>1080p60</small>', container); },
+};
+
+/** D-pad right, over and over: slide the row, recycle tiles at both ends. */
+window.scrollRow = async (steps, gap) => {
+  const track = $('.track'); const nodes = Array.from(track.children); let next = nodes.length;
+  for (let step = 1; step <= steps; step += 1) {
+    track.style.transform = `translateX(${-564 * step}px)`;
+    document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 39, bubbles: true }));
+    nodes.shift()?.remove(); nodes.push(drawTile(track, next++));
+    focus(nodes[0]);
+    await new Promise(resolve => setTimeout(resolve, gap));
+  }
+};
+window.moveFocus = async (selector, steps, gap) => {
+  const items = Array.from(document.querySelectorAll(selector));
+  for (let step = 0; step < steps; step += 1) {
+    document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 40, bubbles: true }));
+    focus(items[step % items.length]); await new Promise(resolve => setTimeout(resolve, gap));
+  }
+};
+
+drawGuide(false);
+if (window.__picker) { el('ytlr-account-selector', '', "Who's watching?", container); } else loadHome();
+</script></body></html>

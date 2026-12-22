@@ -1,5 +1,6 @@
 import { configRead } from '../config.js';
-import { stripAdSlotsFromResponse } from './adRendererPolicy.js';
+import { isShortsAdEntry, stripAdSlotsFromResponse } from './adRendererPolicy.js';
+import { noteFilteredResponse } from './homeFeedGuard.js';
 import Chapters from '../ui/chapters.js';
 import resolveCommand from '../resolveCommand.js';
 import { timelyAction, longPressData, MenuServiceItemRenderer, ShelfRenderer, TileRenderer, ButtonRenderer } from '../ui/ytUI.js';
@@ -32,6 +33,15 @@ function codecAvailableInCurrentBrowser(format) {
  * Seems like for now dropping just the adPlacements is enough for YouTube TV
  */
 const origParse = JSON.parse;
+const origStringify = JSON.stringify;
+// The grid type is the newer Home layout; VacuumTube hides the same two.
+const SHORTS_SHELVES = new Set(['TVHTML5_SHELF_RENDERER_TYPE_SHORTS', 'TVHTML5_SHELF_RENDERER_TYPE_SHORTS_GRID']);
+/**
+ * Copy tile data with the original functions. Copying through the patched
+ * JSON.parse ran this whole response hook again for every tile on a page.
+ */
+const copyData = value => origParse.call(JSON, origStringify.call(JSON, value));
+
 JSON.parse = function () {
   const r = origParse.apply(this, arguments);
   // Responses parsed by the DeArrow boundary are processed once, by the app's own parse.
@@ -77,15 +87,15 @@ JSON.parse = function () {
       }
     }
 
-    // Home screen ads: the masthead banner and sponsored tiles arrive as
-    // adSlotRenderer entries. Strip them from every list the response carries
-    // (first page, rows loaded while scrolling, tabs, grids and watch-next
-    // shelves) so Home is ad-free on every visit, not only its first page.
-    // Sign-in/feed nudges are not touched: the TV frontend can place its
-    // "Continue as guest" action in the same renderer family.
+    // Home screen ads: the banner at the top of Home, sponsored tiles and
+    // Premium upsell rows, wherever the response carries them. Sign-in/feed
+    // nudges are not touched: the TV frontend can place its "Continue as
+    // guest" action in the same renderer family.
     if (adBlockEnabled) {
-      stripAdSlotsFromResponse(r);
+      try { stripAdSlotsFromResponse(r, arguments[0]); }
+      catch (error) { console.warn('[YTArk] Ad rows could not be filtered in this response:', error); }
     }
+    noteFilteredResponse(r);
 
     if (
       r?.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.content
@@ -113,9 +123,7 @@ JSON.parse = function () {
 
     // Remove shorts ads
     if (!Array.isArray(r) && r?.entries && adBlockEnabled) {
-      r.entries = r.entries?.filter(
-        (elm) => !elm?.command?.reelWatchEndpoint?.adClientParams?.isAd
-      );
+      r.entries = Array.isArray(r.entries) ? r.entries.filter(entry => !isShortsAdEntry(entry)) : r.entries;
     }
 
     // Channel branding watermark (Appearance > Player > Hide channel watermark).
@@ -158,15 +166,15 @@ JSON.parse = function () {
 
         if (configRead('sortSubscriptionsByAlphabet')) {
           section.tabs.sort((a, b) => {
-            if (a.tabRenderer.selected && !b.tabRenderer.selected) return -1;
-            if (!a.tabRenderer.selected && b.tabRenderer.selected) return 1;
-            return a.tabRenderer.title.localeCompare(b.tabRenderer.title);
+            if (a?.tabRenderer?.selected && !b?.tabRenderer?.selected) return -1;
+            if (!a?.tabRenderer?.selected && b?.tabRenderer?.selected) return 1;
+            return String(a?.tabRenderer?.title || '').localeCompare(String(b?.tabRenderer?.title || ''));
           });
         }
 
         for (let j = 0; j < section.tabs.length; j++) {
           const tab = section.tabs[j];
-          const content = tab.tabRenderer.content?.tvSurfaceContentRenderer?.content;
+          const content = tab?.tabRenderer?.content?.tvSurfaceContentRenderer?.content;
           if (content?.sectionListRenderer?.contents) {
             const index = section.tabs.indexOf(tab);
             const clone = content.sectionListRenderer.contents;
@@ -233,8 +241,8 @@ JSON.parse = function () {
     if (r?.playerOverlays?.playerOverlayRenderer) {
       if (r.playerOverlays.playerOverlayRenderer.timelyActionRenderers) {
         r.playerOverlays.playerOverlayRenderer.timelyActionRenderers =
-          r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.filter(a => a.timelyActionRenderer.type !== 'TIMELY_ACTION_TYPE_SHOPPING' &&
-            a.timelyActionRenderer.type !== 'TIMELY_ACTION_TYPE_NFL_WATERMARK');
+          r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.filter(a => a?.timelyActionRenderer?.type !== 'TIMELY_ACTION_TYPE_SHOPPING' &&
+            a?.timelyActionRenderer?.type !== 'TIMELY_ACTION_TYPE_NFL_WATERMARK');
       } else r.playerOverlays.playerOverlayRenderer.timelyActionRenderers = [];
       const manualSkipCategories = configRead('sponsorBlockManualSkips');
       if (configRead('enableSponsorBlock') && Array.isArray(manualSkipCategories)
@@ -338,7 +346,6 @@ JSON.parse = function () {
 
 // Fix playback issues
 
-const origStringify = JSON.stringify;
 JSON.stringify = function (value, replacer, space) {
   if (configRead('enableAdBlock') && value?.playbackContext?.contentPlaybackContext) {
     const copiedValue = JSON.parse(origStringify(value));
@@ -386,6 +393,11 @@ function processShelves(shelves, shouldAddPreviews = true) {
   for (let index = shelves.length - 1; index >= 0; index -= 1) {
     const shelve = shelves[index];
     if (shelve?.shelfRenderer) {
+      // Before the tile checks: the grid shelf has no horizontal tile list.
+      if (!configRead('enableShorts') && SHORTS_SHELVES.has(shelve.shelfRenderer.tvhtml5ShelfRendererType)) {
+        shelves.splice(index, 1);
+        continue;
+      }
       if (!shelve.shelfRenderer.tvhtml5Style) shelve.shelfRenderer.tvhtml5Style = { effects: {} };
       // One positive layout control: "Enable shrunken thumbnails"
       // keeps shelf thumbnails smaller and consistently sized (they
@@ -407,10 +419,6 @@ function processShelves(shelves, shouldAddPreviews = true) {
       }
       shelve.shelfRenderer.content.horizontalListRenderer.items = hideVideo(shelve.shelfRenderer.content.horizontalListRenderer.items);
       if (!configRead('enableShorts')) {
-        if (shelve.shelfRenderer.tvhtml5ShelfRendererType === 'TVHTML5_SHELF_RENDERER_TYPE_SHORTS') {
-          shelves.splice(index, 1);
-          continue;
-        }
         shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => item.tileRenderer?.tvhtml5ShelfRendererType !== 'TVHTML5_TILE_RENDERER_TYPE_SHORTS');
         shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => item.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_SHORT');
 
@@ -425,7 +433,8 @@ function addPreviews(items) {
   for (const item of items) {
     if (item.tileRenderer) {
       const watchEndpoint = item.tileRenderer.onSelectCommand;
-      const copiedEndpoint = JSON.parse(JSON.stringify(watchEndpoint));
+      if (!watchEndpoint) continue;
+      const copiedEndpoint = copyData(watchEndpoint);
       if (item.tileRenderer?.onFocusCommand?.playbackEndpoint) continue;
       if (item.tileRenderer?.onFocusCommand?.commandExecutorCommand) continue;
       item.tileRenderer.onFocusCommand = {
@@ -479,7 +488,7 @@ function addLongPress(items) {
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
     if (item?.tileRenderer?.onLongPressCommand?.showMenuCommand?.menu?.menuRenderer?.items
       || item?.lockupViewModel?.rendererContext?.commandContext?.onLongPress?.innertubeCommand?.showMenuCommand?.menu?.menuRenderer?.items) {
-      const copiedItem = JSON.parse(JSON.stringify(item));
+      const copiedItem = copyData(item);
       const button = MenuServiceItemRenderer('Add to Queue', {
         clickTrackingParams: null,
         playlistEditEndpoint: {
@@ -501,7 +510,7 @@ function addLongPress(items) {
       !item.lockupViewModel?.contentImage?.thumbnailViewModel?.image?.sources) continue;
     if (!item?.tileRenderer?.onSelectCommand?.watchEndpoint &&
       !item?.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint) continue;
-    const copiedItem = JSON.parse(JSON.stringify(item));
+    const copiedItem = copyData(item);
     const subtitleNode = copiedItem?.tileRenderer ? copiedItem.tileRenderer.metadata?.tileMetadataRenderer?.lines?.[0]?.lineRenderer?.items?.[0]?.lineItemRenderer?.text :
       copiedItem.lockupViewModel.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts?.[0]?.text?.content
     ;
@@ -580,6 +589,8 @@ function feedbackMenuItems(panel) {
 }
 
 function hideVideo(items) {
+  // The page and threshold lists only count while the feature itself is on.
+  if (configRead('enableHideWatchedVideos') !== true) return items;
   return items.filter(item => {
     if (!item.tileRenderer) return true;
     const progressBar = item?.tileRenderer ? item.tileRenderer.header?.tileHeaderRenderer?.thumbnailOverlays?.find(overlay => overlay.thumbnailOverlayResumePlaybackRenderer)?.thumbnailOverlayResumePlaybackRenderer
@@ -588,7 +599,7 @@ function hideVideo(items) {
     const pages = configRead('hideWatchedVideosPages');
     if (!pages.length) return true;
     const hash = location.hash.substring(1);
-    const pageName = hash === '/' ? 'home' : hash.startsWith('/search') ? 'search' : hash.split('?')[1]?.split('&')[0]?.split('=')[1]?.replace('FE', '')?.replace('topics_', '') ?? '';
+    const pageName = hash === '' || hash === '/' ? 'home' : hash.startsWith('/search') ? 'search' : hash.split('?')[1]?.split('&')[0]?.split('=')[1]?.replace('FE', '')?.replace('topics_', '') ?? '';
     if (!pages.includes(pageName)) return true;
 
     const percentWatched = (progressBar?.percentDurationWatched ||

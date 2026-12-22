@@ -89,14 +89,15 @@ test('opening a menu inside the player does not reconcile or re-read playback st
   const player = new FakeElement('div'); player.setAttribute('class','html5-video-player');
   Object.assign(player, { getVideoData:()=>({video_id:'one'}), getPlayerStateObject:()=>({isPlaying:false}),
     getVideoStats:()=>({}), setPlaybackQualityRange:()=>true });
-  const video = new FakeElement('video');
+  let video = new FakeElement('video');
   const doc = { body:{}, querySelector:selector=>selector==='video'?video:player };
   const handler = new PreferredQualityHandler(doc);
   let reconciles=0;handler.reconcilePlayer=()=>{reconciles++;};
   callback([{target:player,addedNodes:[new FakeElement('ytlr-overlay-panel-renderer')],removedNodes:[]}]);
   await new Promise(resolve=>setTimeout(resolve,130));
   assert.equal(reconciles,0);
-  callback([{target:player,addedNodes:[new FakeElement('video')],removedNodes:[]}]);
+  video = new FakeElement('video');
+  callback([{target:player,addedNodes:[video],removedNodes:[]}]);
   await new Promise(resolve=>setTimeout(resolve,130));
   assert.equal(reconciles,1,'video replacement remains observable');
   handler.destroy();globalThis.MutationObserver=previous;

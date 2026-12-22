@@ -46,10 +46,7 @@ describe('appearance stylesheet', () => {
     assert.doesNotMatch(css, /#container\s*\{[^}]*background-color:\s*#/i,
       'no content-root colour rule');
     assert.doesNotMatch(css, /background-color:\s*#[0-9a-f]{3,8}/i, 'no custom hex colour paint');
-    // YTArk's own focus-lens element fades with opacity; nothing YouTube renders does.
-    const pageCss = css.replace(styles.buildLensCss(), '');
-    assert.ok(pageCss.length < css.length, 'the lens rules are part of the sheet');
-    assert.doesNotMatch(pageCss, /(?:^|[;{]\s*)filter\s*:|mix-blend|opacity\s*:/im,
+    assert.doesNotMatch(css, /(?:^|[;{]\s*)filter\s*:|mix-blend|opacity\s*:/im,
       'no filters, tints or opacity changes');
   });
 
@@ -90,7 +87,7 @@ describe('appearance stylesheet', () => {
         for (const selector of block.selectors) {
           if (paints) {
             // ytlr-player is the video host; ytlr-player-actions-container is
-            // the button row the 4.6.1 glass player bar paints.
+            // the button row the glass player bar paints.
             // Exclusions inside :not(...) are what a rule keeps away from.
             assert.doesNotMatch(selector.replace(/:not\([^()]*\)/g, ''), /\b(img|video|svg|canvas)\b|thumbnail|caption|subtitle|ytlr-player(?![-\w])/i,
               `a rule that paints may not target media or text content: ${selector}`);
@@ -106,7 +103,7 @@ describe('appearance stylesheet', () => {
         }
       }
     }
-    assert.doesNotMatch(css.replace(styles.buildLensCss(), ''), /(?:^|[;{]\s*)filter\s*:|mix-blend|opacity\s*:/im);
+    assert.doesNotMatch(css, /(?:^|[;{]\s*)filter\s*:|mix-blend|opacity\s*:/im);
   });
 
   it('restores its own classes when the frontend rewrites <html class>', () => {
@@ -307,30 +304,20 @@ describe('4.5 optional OLED Black and Liquid Glass', () => {
     assert.equal(registry.findNode(registry.buildSettingsTree(), 'appearance.oledBlack').key, 'oledBlack');
     assert.equal(registry.findNode(registry.buildSettingsTree(), 'appearance.liquidGlass').key, 'liquidGlass');
   });
-  it('4.6 glass tuning settings default on/Balanced, depend on Liquid Glass and drive root classes', () => {
-    assert.equal(configRead('liquidGlassClarity'), 'balanced');
-    for (const key of ['liquidGlassMotion', 'liquidGlassPlayerDock', 'liquidGlassBlur']) assert.equal(configRead(key), true);
+  it('Liquid Glass is one switch: no tuning settings, rows or root classes are left', () => {
+    const retired = ['liquidGlassClarity', 'liquidGlassMotion', 'liquidGlassPlayerDock', 'liquidGlassBlur'];
+    for (const key of retired) assert.equal(configKeys().includes(key), false, `${key} is retired`);
     const tree = registry.buildSettingsTree();
-    for (const [id, key] of [['appearance.glassClarity', 'liquidGlassClarity'], ['appearance.glassMotion', 'liquidGlassMotion'],
-      ['appearance.glassDock', 'liquidGlassPlayerDock'], ['appearance.glassBlur', 'liquidGlassBlur']]) {
-      const node = registry.findNode(tree, id);
-      assert.equal(node.key, key);
-      assert.equal(node.dependsOn.key, 'liquidGlass');
+    for (const id of ['appearance.glassClarity', 'appearance.glassMotion', 'appearance.glassDock', 'appearance.glassBlur']) {
+      assert.ok(!registry.findNode(tree, id), `${id} is gone from the settings tree`);
     }
-    configWrite('liquidGlassClarity', 'shiny');
-    assert.equal(configRead('liquidGlassClarity'), 'balanced', 'unknown clarity falls back');
+    const rows = registry.findNode(tree, 'appearance').children.filter(node => /glass/i.test(`${node.id} ${node.key || ''} ${node.title}`));
+    assert.deepEqual(rows.map(node => node.id), ['appearance.liquidGlass']);
     theme.resetThemeForTests(); theme.updateStyle();
-    configWrite('liquidGlass', true); configWrite('liquidGlassClarity', 'clear');
-    assert.ok(has(styles.CLARITY_CLASSES.clear));
-    assert.equal(has(styles.CLARITY_CLASSES.balanced), false);
-    assert.ok(has(styles.ROOT_CLASSES.motion) && has(styles.ROOT_CLASSES.dock) && has(styles.ROOT_CLASSES.blur));
-    configWrite('liquidGlassPlayerDock', false);
-    assert.equal(has(styles.ROOT_CLASSES.dock), false);
+    configWrite('liquidGlass', true);
+    assert.deepEqual(rootClasses().filter(name => /glass/.test(name)), ['ytark-liquid-glass']);
     configWrite('liquidGlass', false);
-    for (const name of [...Object.values(styles.CLARITY_CLASSES), styles.ROOT_CLASSES.motion, styles.ROOT_CLASSES.blur]) {
-      assert.equal(has(name), false, `${name} is dropped with Liquid Glass off`);
-    }
-    configWrite('liquidGlassPlayerDock', true); configWrite('liquidGlassClarity', 'balanced');
+    assert.deepEqual(rootClasses().filter(name => /glass/.test(name)), []);
   });
   it('composes both modes live without duplicating styles or touching media', () => {
     theme.resetThemeForTests(); theme.updateStyle();
@@ -341,16 +328,34 @@ describe('4.5 optional OLED Black and Liquid Glass', () => {
       assert.equal(managedStyles().length, 1);
     }
     const css = styles.buildAppearanceCss();
-    assert.match(styles.buildGlassCss(), /backdrop-filter: blur\(10px\)/);
-    assert.doesNotMatch(styles.buildGlassCss(), /zylon-focus/);
     assert.match(styles.buildGlassCss(), /\[role="tablist"\]/);
     assert.match(styles.buildGlassCss(), /aria-selected="true"/);
     assert.match(styles.buildGlassCss(), /box-shadow: inset/);
-    assert.doesNotMatch(styles.buildGlassCss(), /(?:^|[;{])\s*(?:width|height|padding|margin|border)\s*:/i);
+    assert.doesNotMatch(styles.buildGlassCss(), /(?:^|[;{])\s*(?:width|height|padding|margin|border|position|display|transform)\s*:/i);
     assert.match(css, /prefers-reduced-transparency/);
-    for (const surface of [...styles.OLED_SURFACES, ...styles.GLASS_SURFACES]) {
+    for (const surface of [...styles.OLED_SURFACES, ...styles.NOTICE_SURFACES, ...styles.CONTROL_SURFACES]) {
       assert.doesNotMatch(surface, /video|img|canvas|thumbnail|caption|watch-default|html5-video-player/i);
     }
     configWrite('oledBlack', false); configWrite('liquidGlass', false);
+  });
+  it('blurs pop-ups only: never the sidebar strip, search, tabs or anything over video', () => {
+    const css = styles.buildGlassCss().replace(/\/\*[\s\S]*?\*\//g, '');
+    const blurred = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(match => /backdrop-filter: blur/.test(match[2]))
+      .flatMap(match => match[1].split(/,\n/).map(item => item.trim()));
+    assert.ok(blurred.length > 0);
+    for (const selector of blurred) {
+      assert.doesNotMatch(selector, /search|tablist|control|sidebar-wide|WATCH|SHORTS/, `${selector} is on screen while rows scroll`);
+      if (/"sidebar"/.test(selector)) {
+        assert.ok(selector.includes(`.${styles.SIDEBAR_STATE_CLASS}`) && selector.includes(`:not(.${styles.SIDEBAR_CLOSED})`),
+          'the sidebar blurs only while it is known to be open');
+      }
+    }
+    for (const body of styles.PLAYBACK_BODIES) assert.ok(css.includes(`${body} [data-ytark-surface="panel"]`));
+  });
+  it('the player bar keeps grey pills out even though every ancestor of the focused button is marked focused', () => {
+    const css = styles.buildPlayerBarCss();
+    const [selector] = css.match(/html[^\n]*ytlr-player-actions-container \*[^{]*/);
+    assert.ok(selector.includes(':not(.zylon-focus:not(:has(.zylon-focus)) *)'), 'exclusion starts at the innermost focused element');
+    assert.ok(!/:not\(\.zylon-focus \*\)/.test(selector), 'never "anything below a focused ancestor": the page root is one');
   });
 });

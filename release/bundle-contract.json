@@ -58,9 +58,11 @@
       "Interactive readiness:",
       "ytark-oled-black",
       "ytark-liquid-glass",
-      "data-ytark-appearance-original",
+      "data-ytark-surface",
       "Appearance status",
-      "TV surfaces reached:"
+      "Found on this screen:",
+      "home-feed-guard",
+      "tvMastheadRenderer"
     ],
     "forbidden": [
       "quickControls",

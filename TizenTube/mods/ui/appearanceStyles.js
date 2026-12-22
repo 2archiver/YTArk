@@ -1,6 +1,6 @@
 import {
-  CLARITY_LEVELS, GLASS_RIM, GLASS_SHEEN, GLASS_TEXT_SHADOW, SELECTED_TAB_FILL, SELECTED_TAB_RIM,
-  SELECTED_TAB_SHEEN, TAB_RIM, glassBackdrop, glassTint,
+  CONTROL_FILL, CONTROL_RIM, CONTROL_SHEEN, GLASS_RIM, GLASS_SHEEN, GLASS_TEXT_SHADOW, NOTICE_BACKDROP,
+  PANEL_BACKDROP, PANEL_RIM, SOLID, glassTint, sidebarFade,
 } from './glassTokens.js';
 
 /**
@@ -29,18 +29,18 @@ import {
 export const ROOT_CLASSES = Object.freeze({
   oled: 'ytark-oled-black',
   glass: 'ytark-liquid-glass',
-  motion: 'ytark-glass-motion',
-  dock: 'ytark-glass-player-bar',
-  blur: 'ytark-glass-blur',
   noScrim: 'ytark-no-player-scrim',
   hideWatermark: 'ytark-hide-watermark',
 });
 
-export const CLARITY_CLASSES = Object.freeze({
-  clear: 'ytark-glass-clear',
-  balanced: 'ytark-glass-balanced',
-  frosted: 'ytark-glass-frosted',
-});
+/**
+ * Set by ui/liveAppearance.js on the few surfaces a selector alone cannot
+ * identify safely: "panel" (a bounded side pop-up, never its fullscreen host),
+ * "sidebar" / "sidebar-wide", "clear" (the sidebar's outer element when an
+ * inner one is painted) and "control" (a round button).
+ */
+export const SURFACE_ATTRIBUTE = 'data-ytark-surface';
+const surface = name => `[${SURFACE_ATTRIBUTE}="${name}"]`;
 
 export const WATERMARK_ATTRIBUTE = 'data-ytark-watermark';
 
@@ -79,9 +79,11 @@ export const OLED_SURFACES = Object.freeze([
   '.ytLrBrowse', '.ytLrSearch', '.ytLrSettings',
   '.ytLrTvBrowseRendererHost', '.ytLrGuideResponseContainer',
   '.ytLrClassicSearchPageHost', '.ytLrAccountSelectorHost',
-  '.ytLrOverlayPanelRendererContent', '.ytLrOverlayTwoPanelRendererActionPanel',
-  '.ytLrDialogRenderer', '.ytLrAccountPicker', '.ytLrOverlayToastRenderer',
+  surface('panel'), '.ytLrDialogRenderer', '.ytLrAccountPicker', '.ytLrOverlayToastRenderer',
 ]);
+
+/** Headers blend into their panel instead of showing as a second box. */
+const PANEL_HEADERS = ['.ytLrOverlayPanelHeaderRenderer', 'ytlr-overlay-panel-header-renderer'];
 
 export function buildOledCss() {
   return `html.${ROOT_CLASSES.oled} {
@@ -96,239 +98,147 @@ ${scoped(ROOT_CLASSES.oled, OLED_SURFACES)} {
   background-color: rgb(0, 0, 0) !important;
   background-image: none !important;
 }
+${scoped(ROOT_CLASSES.oled, PANEL_HEADERS)} {
+  background-color: transparent !important;
+  background-image: none !important;
+}
 `;
 }
 
-// Limit glass to bounded menu/toast surfaces, never the fullscreen video layer.
-export const GLASS_SURFACES = Object.freeze([
-  '.ytLrDialogRenderer', '.ytLrOverlayToastRenderer',
-  'ytlr-guide-response', 'ytlr-search-bar ytlr-text-box', 'yt-overlay-toast-renderer',
-  '[role="tablist"]',
-]);
-const SMALL_GLASS_SURFACES = Object.freeze(['ytlr-search-bar ytlr-text-box', 'yt-overlay-toast-renderer', '.ytLrOverlayToastRenderer']);
+/** Glass that a plain selector can identify. Never the fullscreen video layer. */
+export const NOTICE_SURFACES = Object.freeze(['yt-overlay-toast-renderer', '.ytLrOverlayToastRenderer', '.ytLrDialogRenderer']);
+export const CONTROL_SURFACES = Object.freeze(['ytlr-search-bar ytlr-text-box', '.ytLrSearchVoiceMicButtonHost', surface('control')]);
 /** Pages where glass sits over the video surface: tint only, never blur. */
 export const PLAYBACK_BODIES = Object.freeze(['body.WEB_PAGE_TYPE_WATCH', 'body.WEB_PAGE_TYPE_SHORTS']);
-const BROWSE_BODY = 'body:not(.WEB_PAGE_TYPE_WATCH):not(.WEB_PAGE_TYPE_SHORTS)';
+/** YouTube marks the closed sidebar with this class, on it or above it. */
+export const SIDEBAR_CLOSED = 'ytLrGuideResponseCollapsed';
+/** Set on <html> once that class has been seen, so "open" can be told apart. */
+export const SIDEBAR_STATE_CLASS = 'ytark-sidebar-states';
 
-function clarityRules(clarity, panels) {
-  const root = `html.${ROOT_CLASSES.glass}.${CLARITY_CLASSES[clarity]}`;
-  const list = (prefix, selectors) => selectors.map(selector => `${prefix} ${selector}`).join(',\n');
-  const playback = (prefix, selectors) => PLAYBACK_BODIES
-    .map(body => selectors.map(selector => `${prefix} ${body} ${selector}`).join(',\n')).join(',\n');
-  const browse = (prefix, selectors) => selectors.map(selector => `${prefix} ${BROWSE_BODY} ${selector}`).join(',\n');
-  return `${list(root, panels)} {
-  background-color: ${glassTint({ clarity })} !important;
-}
-${list(`${root}.${ROOT_CLASSES.oled}`, panels)} {
-  background-color: ${glassTint({ clarity, oled: true })} !important;
-}
-${list(root, SMALL_GLASS_SURFACES)} {
-  background-color: ${glassTint({ clarity, small: true })} !important;
-}
-${playback(root, panels)} {
-  background-color: ${glassTint({ clarity, watch: true })} !important;
-}
-${playback(`${root}.${ROOT_CLASSES.oled}`, panels)} {
-  background-color: ${glassTint({ clarity, watch: true, oled: true })} !important;
-}
-${playback(root, SMALL_GLASS_SURFACES)} {
-  text-shadow: ${GLASS_TEXT_SHADOW};
-}
-@supports (backdrop-filter: blur(1px)) {
-  ${browse(`${root}.${ROOT_CLASSES.blur}`, panels)} {
-    backdrop-filter: ${glassBackdrop(clarity)};
-  }
-  ${browse(`${root}.${ROOT_CLASSES.blur}`, SMALL_GLASS_SURFACES)} {
-    backdrop-filter: ${glassBackdrop(clarity, { small: true })};
-  }
-}`;
-}
+const FOCUSED_BUTTONS = ['yt-button-container.zylon-focus', 'ytlr-button.zylon-focus', '.ytLrButtonFocused'];
+const GLASS = `html.${ROOT_CLASSES.glass}`;
+const GLASS_OLED = `${GLASS}.${ROOT_CLASSES.oled}`;
+
+const each = (prefixes, selectors) => prefixes
+  .flatMap(prefix => selectors.map(selector => `${prefix} ${selector}`)).join(',\n');
+const rule = (selectors, lines) => `${selectors} {\n${lines.map(line => `  ${line}`).join('\n')}\n}`;
+const paint = (color, image, shadow) => [`background-color: ${color} !important;`,
+  `background-image: ${image} !important;`, `box-shadow: ${shadow} !important;`];
 
 export function buildGlassCss() {
-  const panels = scoped(ROOT_CLASSES.glass, GLASS_SURFACES);
-  const playbackPanels = PLAYBACK_BODIES
-    .map(body => GLASS_SURFACES.map(selector => `html.${ROOT_CLASSES.glass} ${body} ${selector}`).join(',\n')).join(',\n');
-  return `${panels} {
-  background-color: ${glassTint({})} !important;
-  background-image: ${GLASS_SHEEN} !important;
-  /* Rim light is inset shadow only: it never changes the native box size. */
-  box-shadow: ${GLASS_RIM};
+  const overVideo = root => PLAYBACK_BODIES.map(body => `${root} ${body}`);
+  const panel = [surface('panel')];
+  const openSidebar = `${surface('sidebar')}:not(.${SIDEBAR_CLOSED}):not(.${SIDEBAR_CLOSED} *)`;
+  const states = `.${SIDEBAR_STATE_CLASS}`;
+  const sidebar = [surface('sidebar'), surface('sidebar-wide')];
+  const notFocused = ':not(.zylon-focus):not(.ytLrButtonFocused)';
+  const everything = [...NOTICE_SURFACES, ...CONTROL_SURFACES, ...panel, ...sidebar, '[role="tablist"]'];
+  return [
+    rule(each([GLASS], PANEL_HEADERS), ['background-color: transparent !important;', 'background-image: none !important;']),
+    // Notices and dialogs.
+    rule(each([GLASS], NOTICE_SURFACES), [...paint(glassTint('page'), GLASS_SHEEN, GLASS_RIM), 'border-radius: 1.25rem !important;']),
+    rule(each([GLASS_OLED], NOTICE_SURFACES), [`background-color: ${glassTint('page', true)} !important;`]),
+    // Search, microphone and other round buttons. The native white focus pill wins.
+    rule(CONTROL_SURFACES.map(selector => `${GLASS} ${selector}${notFocused}`).join(',\n'), paint(CONTROL_FILL, CONTROL_SHEEN, CONTROL_RIM)),
+    rule(each([GLASS], ['ytlr-search-bar ytlr-text-box']), ['border-radius: 9999px !important;']),
+    // Tabs: one glass strip. The selected and the focused tab keep YouTube's own
+    // colours: their text colour is chosen for that fill.
+    rule(each([GLASS], ['[role="tablist"]']), [...paint(CONTROL_FILL, CONTROL_SHEEN, CONTROL_RIM), 'border-radius: 9999px !important;']),
+    rule(`${GLASS} [role="tablist"] > [role="tab"]:not([aria-selected="true"])${notFocused}`, paint('transparent', 'none', 'none')),
+    // Sidebar: a fade while closed (or when its state is unknown), a pane when open.
+    rule(each([GLASS], sidebar), paint('transparent', sidebarFade(), 'none')),
+    rule(each([GLASS_OLED], sidebar), [`background-image: ${sidebarFade(true)} !important;`]),
+    rule(each([GLASS], [surface('clear')]), ['background-color: transparent !important;', 'background-image: none !important;']),
+    rule(`${GLASS}${states} ${openSidebar}`, [...paint(glassTint('sidebar'), GLASS_SHEEN, GLASS_RIM), 'border-radius: 0 2rem 2rem 0 !important;']),
+    rule(`${GLASS_OLED}${states} ${openSidebar}`, [`background-color: ${glassTint('sidebar', true)} !important;`]),
+    // Side pop-ups, YTArk Settings included.
+    rule(each([GLASS], panel), paint(glassTint('panelFlat'), GLASS_SHEEN, PANEL_RIM)),
+    rule(each([GLASS_OLED], panel), [`background-color: ${glassTint('panelFlat', true)} !important;`]),
+    `@supports (backdrop-filter: blur(1px)) {
+${rule(each([GLASS], panel), [`background-color: ${glassTint('panel')} !important;`, `backdrop-filter: ${PANEL_BACKDROP};`])}
+${rule(each([GLASS_OLED], panel), [`background-color: ${glassTint('panel', true)} !important;`])}
+${rule(each([GLASS], NOTICE_SURFACES), [`backdrop-filter: ${NOTICE_BACKDROP};`])}
+${rule(`${GLASS}${states} ${openSidebar}`, [`backdrop-filter: ${PANEL_BACKDROP};`])}
+}`,
+    // Over video: a clear tint, no blur, and a text shadow for legibility.
+    rule(each(overVideo(GLASS), [...NOTICE_SURFACES, ...panel]), [`background-color: ${glassTint('video')} !important;`,
+      `text-shadow: ${GLASS_TEXT_SHADOW};`]),
+    rule(each(overVideo(GLASS_OLED), NOTICE_SURFACES), [`background-color: ${glassTint('video', true)} !important;`]),
+    rule(each(overVideo(GLASS), panel), [`background-color: ${glassTint('videoMenu')} !important;`]),
+    rule(each(overVideo(GLASS_OLED), panel), [`background-color: ${glassTint('videoMenu', true)} !important;`]),
+    // Dark text on the white focus pill needs no shadow.
+    rule(each(overVideo(GLASS), [...NOTICE_SURFACES, ...panel].flatMap(host => FOCUSED_BUTTONS.map(button => `${host} ${button}`))),
+      ['text-shadow: none;']),
+    rule(each(overVideo(GLASS), everything), ['backdrop-filter: none !important;']),
+    buildFocusCss(),
+    `@media (prefers-reduced-transparency: reduce) {
+${rule([each([GLASS, GLASS_OLED, ...overVideo(GLASS), ...overVideo(GLASS_OLED)], [...NOTICE_SURFACES, ...panel, ...sidebar]),
+    `${GLASS}${states} ${openSidebar}`, `${GLASS_OLED}${states} ${openSidebar}`].join(',\n'),
+    [`background-color: ${SOLID} !important;`, 'background-image: none !important;', 'backdrop-filter: none !important;'])}
+}`,
+  ].join('\n');
 }
-${scoped(ROOT_CLASSES.glass, ['.ytLrOverlayPanelHeaderRenderer', 'ytlr-overlay-panel-header-renderer'])} {
-  background-color: transparent !important;
-  background-image: none !important;
+
+/**
+ * The focused button settles into place. It is the button itself that moves, on
+ * the frame focus arrives, so it cannot trail behind the remote the way the
+ * separate 4.6 focus lens did. `scale` leaves any native `transform` alone and
+ * runs on the compositor.
+ */
+export function buildFocusCss() {
+  const places = [surface('panel'), PLAYER_BAR];
+  return `@keyframes ytark-glass-settle {
+  0% { scale: 0.94; }
+  60% { scale: 1.02; }
+  100% { scale: 1; }
 }
-html.${ROOT_CLASSES.glass} [role="tablist"] {
-  background-image: ${GLASS_SHEEN} !important;
-  box-shadow: ${TAB_RIM};
+${places.flatMap(place => FOCUSED_BUTTONS.map(button => `${GLASS} ${place} ${button}`)).join(',\n')} {
+  animation: ytark-glass-settle 180ms ease-out;
 }
-html.${ROOT_CLASSES.glass} [role="tablist"] > [role="tab"] {
-  background-color: transparent !important;
-  background-image: none !important;
-  box-shadow: none;
-}
-html.${ROOT_CLASSES.glass} [role="tablist"] > [role="tab"][aria-selected="true"],
-html.${ROOT_CLASSES.glass} [role="tab"][aria-selected="true"] {
-  background-color: ${SELECTED_TAB_FILL} !important;
-  background-image: ${SELECTED_TAB_SHEEN} !important;
-  box-shadow: ${SELECTED_TAB_RIM};
-}
-${CLARITY_LEVELS.map(clarity => clarityRules(clarity, GLASS_SURFACES)).join('\n')}
-/* Over video, blur costs the most and (with a separate video surface) can
-   render as a solid box, so playback glass is tint only. */
-${playbackPanels} {
-  backdrop-filter: none !important;
-}
-@media (prefers-reduced-transparency: reduce) {
-  ${panels} {
-    background-color: rgb(20, 24, 32) !important;
-    background-image: none !important;
-    backdrop-filter: none !important;
+@media (prefers-reduced-motion: reduce) {
+  ${places.flatMap(place => FOCUSED_BUTTONS.map(button => `${GLASS} ${place} ${button}`)).join(',\n  ')} {
+    animation: none;
   }
 }`;
 }
 
 /**
- * Glass focus lens: one page-level element YTArk owns (pointer-events: none,
- * aria-hidden, never focusable). It glides to the focused item with a spring,
- * squashes and stretches along the direction of travel and sweeps a sheen
- * across. Only transform and opacity are animated on the moving parts.
- */
-export const LENS_CLASS = 'ytark-glass-lens';
-export function buildLensCss() {
-  const lens = `html.${ROOT_CLASSES.glass}.${ROOT_CLASSES.motion} .${LENS_CLASS}`;
-  const jelly = (name, from, mid, back) => `@keyframes ${name} {
-  0% { transform: scale(1, 1); }
-  28% { transform: ${from}; }
-  58% { transform: ${mid}; }
-  80% { transform: ${back}; }
-  100% { transform: scale(1, 1); }
-}`;
-  const sheen = (name, from, to) => `@keyframes ${name} {
-  0% { transform: ${from}; opacity: 0; }
-  20% { opacity: 1; }
-  100% { transform: ${to}; opacity: 0; }
-}`;
-  return `.${LENS_CLASS} { display: none; }
-${lens} {
-  display: block;
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 2147482000;
-  pointer-events: none;
-  opacity: 0;
-  contain: layout style paint;
-  transform-origin: 0 0;
-  will-change: transform;
-  /* Only transform and opacity animate: size changes are played as a scale
-     from the old box (FLIP), so a move never relayouts or repaints the lens. */
-  transition: transform 300ms cubic-bezier(0.3, 1.3, 0.5, 1), opacity 160ms ease-out;
-}
-${lens}[data-visible="true"] { opacity: 1; }
-${lens}[data-instant="true"] { transition: none; }
-${lens} .${LENS_CLASS}-body {
-  position: absolute;
-  left: 0; top: 0; right: 0; bottom: 0;
-  border-radius: inherit;
-  overflow: hidden;
-  background-color: rgba(255, 255, 255, 0.06);
-  background-image: radial-gradient(120% 140% at 20% 0%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 46%), linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.14));
-  /* No backdrop blur and no large blurred shadows: the lens moves on every
-     key press, and either would be re-rendered for every frame of the move. */
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.3);
-}
-${lens} .${LENS_CLASS}-sheen {
-  position: absolute;
-  left: -60%; top: -60%; width: 220%; height: 220%;
-  opacity: 0;
-  background-image: linear-gradient(115deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.42) 50%, rgba(255, 255, 255, 0) 62%);
-}
-${lens}[data-move="v"][data-dir="down"] .${LENS_CLASS}-body { transform-origin: 50% 0%; }
-${lens}[data-move="v"][data-dir="up"] .${LENS_CLASS}-body { transform-origin: 50% 100%; }
-${lens}[data-move="h"][data-dir="right"] .${LENS_CLASS}-body { transform-origin: 0% 50%; }
-${lens}[data-move="h"][data-dir="left"] .${LENS_CLASS}-body { transform-origin: 100% 50%; }
-${lens}[data-move="v"][data-phase="a"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-v-a 420ms cubic-bezier(0.25, 0.8, 0.35, 1); }
-${lens}[data-move="v"][data-phase="b"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-v-b 420ms cubic-bezier(0.25, 0.8, 0.35, 1); }
-${lens}[data-move="h"][data-phase="a"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-h-a 420ms cubic-bezier(0.25, 0.8, 0.35, 1); }
-${lens}[data-move="h"][data-phase="b"] .${LENS_CLASS}-body { animation: ytark-lens-jelly-h-b 420ms cubic-bezier(0.25, 0.8, 0.35, 1); }
-${lens}[data-dir="down"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-down-a 480ms ease-out; }
-${lens}[data-dir="down"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-down-b 480ms ease-out; }
-${lens}[data-dir="up"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-up-a 480ms ease-out; }
-${lens}[data-dir="up"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-up-b 480ms ease-out; }
-${lens}[data-dir="right"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-right-a 480ms ease-out; }
-${lens}[data-dir="right"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-right-b 480ms ease-out; }
-${lens}[data-dir="left"][data-phase="a"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-left-a 480ms ease-out; }
-${lens}[data-dir="left"][data-phase="b"] .${LENS_CLASS}-sheen { animation: ytark-lens-sheen-left-b 480ms ease-out; }
-${['a', 'b'].map(phase => [
-    jelly(`ytark-lens-jelly-v-${phase}`, 'scale(0.95, 1.16)', 'scale(1.03, 0.94)', 'scale(0.995, 1.02)'),
-    jelly(`ytark-lens-jelly-h-${phase}`, 'scale(1.12, 0.93)', 'scale(0.96, 1.03)', 'scale(1.01, 0.995)'),
-    sheen(`ytark-lens-sheen-down-${phase}`, 'translate3d(0, -45%, 0)', 'translate3d(0, 30%, 0)'),
-    sheen(`ytark-lens-sheen-up-${phase}`, 'translate3d(0, 30%, 0)', 'translate3d(0, -45%, 0)'),
-    sheen(`ytark-lens-sheen-right-${phase}`, 'translate3d(-45%, 0, 0)', 'translate3d(30%, 0, 0)'),
-    sheen(`ytark-lens-sheen-left-${phase}`, 'translate3d(30%, 0, 0)', 'translate3d(-45%, 0, 0)'),
-  ].join('\n')).join('\n')}
-@media (prefers-reduced-motion: reduce) {
-  ${lens} { transition: opacity 120ms linear; }
-  ${lens} .${LENS_CLASS}-body, ${lens} .${LENS_CLASS}-sheen { animation: none !important; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  ${lens} { display: none; }
-}`;
-}
-
-/**
- * Glass player bar (4.6.1). The paused player's button row (channel icon,
- * Description, Subscribe, transport, like/dislike group, captions, Settings)
- * lives in `ytlr-player-actions-container`. The row itself gets one glass
- * surface, and the separate grey pills inside it are made transparent, so the
- * buttons read as one joined bar with no gaps. Everything is static CSS: no
- * node is added to the player tree and nothing is measured at runtime.
+ * Glass player bar. The paused player's button row (channel icon, Description,
+ * Subscribe, transport, like/dislike group, captions, Settings) lives in
+ * `ytlr-player-actions-container`. The row gets one glass surface and the grey
+ * pills inside it become transparent, so the buttons read as one bar.
  *
  * The bar is padded with an outer spread shadow in the same tint, so the
- * native box size (and therefore spatial navigation) is unchanged. The
- * focused button keeps the frontend's own white highlight: anything that is
- * focused, or inside the focused button, is left alone.
+ * native box size (and therefore spatial navigation) is unchanged.
+ *
+ * Which pills to keep: the frontend puts `.zylon-focus` on every element from
+ * the page root down to the focused button. 4.6.1 excluded "anything inside a
+ * focused element", which on that path is everything, so the pills stayed grey
+ * for as long as the bar had focus. The exclusion now starts at the innermost
+ * focused element.
  */
 export const PLAYER_BAR = 'ytlr-player-actions-container';
-const FOCUSED = ['.zylon-focus', '.ytLrButtonFocused'];
 const KEEP_IN_BAR = ['ytlr-progress-bar', 'ytlr-multi-markers-player-bar-renderer', 'img', 'yt-img-shadow'];
 const BAR_PAD = '0.75rem';
-/* Spread shadows fill their whole area, so a translucent bar can only use
-   one: the tint itself. The rim is an outline drawn at the padded edge. */
-function barShadow(tint) {
-  return `0 0 0 ${BAR_PAD} ${tint}`;
-}
 export function buildPlayerBarCss() {
-  const root = `html.${ROOT_CLASSES.glass}.${ROOT_CLASSES.dock}`;
-  const notFocused = FOCUSED.map(marker => `:not(${marker}):not(${marker} *)`).join('')
+  const innermost = '.zylon-focus:not(:has(.zylon-focus))';
+  const plain = [':not(.zylon-focus)', ':not(.ytLrButtonFocused)', `:not(${innermost} *)`, ':not(.ytLrButtonFocused *)',
     // If the row ever holds the seek bar or artwork, leave their colours alone.
-    + KEEP_IN_BAR.map(selector => `:not(${selector}):not(${selector} *)`).join('');
-  const tinted = (clarity, oled) => `${root}.${CLARITY_CLASSES[clarity]}${oled ? `.${ROOT_CLASSES.oled}` : ''} ${PLAYER_BAR}`;
-  const rule = (selector, tint) => `${selector} {
-  background-color: ${tint} !important;
-  box-shadow: ${barShadow(tint)} !important;
-}`;
-  return `${root} ${PLAYER_BAR} {
-  border-radius: 9999px !important;
-  background-image: none !important;
-  outline: 1px solid rgba(255, 255, 255, 0.24) !important;
-  outline-offset: ${BAR_PAD} !important;
-}
-${rule(`${root} ${PLAYER_BAR}`, glassTint({ watch: true }))}
-${CLARITY_LEVELS.map(clarity => [
-    rule(tinted(clarity, false), glassTint({ clarity, watch: true })),
-    rule(tinted(clarity, true), glassTint({ clarity, watch: true, oled: true })),
-  ].join('\n')).join('\n')}
-${root} ${PLAYER_BAR} *${notFocused} {
+    ...KEEP_IN_BAR.flatMap(selector => [`:not(${selector})`, `:not(${selector} *)`])].join('');
+  const bar = (root, tint) => rule(`${root} ${PLAYER_BAR}`, [`background-color: ${tint} !important;`,
+    `box-shadow: 0 0 0 ${BAR_PAD} ${tint} !important;`]);
+  return `${rule(`${GLASS} ${PLAYER_BAR}`, ['border-radius: 9999px !important;', 'background-image: none !important;',
+    'outline: 1px solid rgba(255, 255, 255, 0.22) !important;', `outline-offset: ${BAR_PAD} !important;`])}
+${bar(GLASS, glassTint('video'))}
+${bar(GLASS_OLED, glassTint('video', true))}
+${GLASS} ${PLAYER_BAR} *${plain} {
   background-color: transparent !important;
   box-shadow: none !important;
 }
 @media (prefers-reduced-transparency: reduce) {
-  ${root} ${PLAYER_BAR} {
-    background-color: rgb(20, 24, 32) !important;
-    background-image: none !important;
-    box-shadow: 0 0 0 ${BAR_PAD} rgb(20, 24, 32) !important;
+  ${GLASS} ${PLAYER_BAR} {
+    background-color: ${SOLID} !important;
+    box-shadow: 0 0 0 ${BAR_PAD} ${SOLID} !important;
     outline: none !important;
   }
 }`;
@@ -336,10 +246,10 @@ ${root} ${PLAYER_BAR} *${notFocused} {
 
 /** Static feature CSS; activates only through the root classes. */
 export function buildAppearanceCss() {
-  return `/* ytark-appearance v7 */
+  return `/* ytark-appearance v9 */
+html.${ROOT_CLASSES.oled}, html.${ROOT_CLASSES.glass} { --ytark-theme: 1; }
 ${buildOledCss()}
 ${buildGlassCss()}
-${buildLensCss()}
 ${buildPlayerBarCss()}
 ${scoped(ROOT_CLASSES.noScrim, SCRIM_SELECTORS)} {
   background-image: none !important;

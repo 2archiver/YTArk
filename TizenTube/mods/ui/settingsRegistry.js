@@ -313,10 +313,9 @@ function appearanceStatusPanel() {
   const live = status.live || {};
   const text = [
     `OLED Black: ${configRead('oledBlack') === true ? 'On' : 'Off'}`,
-    `Liquid Glass: ${configRead('liquidGlass') === true ? `On (${configRead('liquidGlassClarity')})` : 'Off'}`,
-    `Glass focus lens: ${live.lens ? 'active' : 'idle'} · player bar: ${configRead('liquidGlassPlayerDock') === true ? 'On' : 'Off'}`,
-    `Appearance stylesheet: ${status.stylePresent ? 'present' : 'missing'}`,
-    `TV surfaces reached: ${Number(live.oled) || 0} OLED / ${Number(live.glass) || 0} glass`,
+    `Liquid Glass: ${configRead('liquidGlass') === true ? 'On' : 'Off'}`,
+    `Appearance stylesheet: ${!status.stylePresent ? 'missing' : live.sheet === false ? 'present but not applied' : 'present'}`,
+    `Found on this screen: ${Number(live.panels) || 0} pop-ups, ${Number(live.sidebar) || 0} sidebar, ${Number(live.controls) || 0} buttons`,
     `Main background: ${/^rgba?\([0-9., ]+\)$/.test(live.background || '') ? live.background : 'unavailable'}`,
     `Blur support: ${live.blur ? 'available' : 'tinted fallback'}`,
     'Counts describe the current screen. Fullscreen stages, video, artwork and captions are excluded.',
@@ -329,7 +328,6 @@ export function buildSettingsTree() {
   const caps = runtimeCapabilities();
   const quality = (typeof window !== 'undefined' && window.__ytarkQualityStatus) || {};
   const sbDependency = { key: 'enableSponsorBlock', title: t('settings.options.sponsorblock.options.enableSB') };
-  const glassDependency = { key: 'liquidGlass', title: 'Liquid Glass' };
   const patchDependency = {
     key: 'enablePatchingVideoPlayer',
     title: t('settings.options.videoPlayer.options.patching.options.enableVPUIPatching'),
@@ -512,45 +510,13 @@ export function buildSettingsTree() {
       description: tx('ytark.appearance.description', 'Player look, thumbnails and screen behaviour'),
       icon: 'DARK_THEME',
       menuId: 'ytark-appearance',
-      resetKeys: ['oledBlack', 'liquidGlass', 'liquidGlassClarity', 'liquidGlassMotion', 'liquidGlassPlayerDock', 'liquidGlassBlur', 'hidePlayerWatermark', 'removePlayerScrim', 'enableScreenDimming', 'dimmingTimeout', 'dimmingOpacity', 'enableHideWatchedVideos', 'hideWatchedVideosThreshold', 'hideWatchedVideosPages', 'enableClock', 'isClock12HourFormat', 'clockShowSeconds', 'clockHideWhenVideoPlaying', 'enableShrinkingThumbnails', 'enableHqThumbnails'],
+      resetKeys: ['oledBlack', 'liquidGlass', 'hidePlayerWatermark', 'removePlayerScrim', 'enableScreenDimming', 'dimmingTimeout', 'dimmingOpacity', 'enableHideWatchedVideos', 'hideWatchedVideosThreshold', 'hideWatchedVideosPages', 'enableClock', 'isClock12HourFormat', 'clockShowSeconds', 'clockHideWhenVideoPlaying', 'enableShrinkingThumbnails', 'enableHqThumbnails'],
       children: [
         { id:'appearance.status', type:'panel', title:'Appearance status', icon:'INFO', panel:appearanceStatusPanel },
         {
           id: 'appearance.liquidGlass', type: 'toggle', key: 'liquidGlass',
           title: 'Liquid Glass', icon: 'DARK_THEME',
-          description: 'See-through glass panels, notifications and player menus with a light rim and a gliding focus lens. Combines with OLED Black.',
-        },
-        {
-          id: 'appearance.glassClarity',
-          type: 'choice',
-          title: 'Glass clarity',
-          description: 'How see-through glass surfaces are. Clear shows the most of what is behind; Frosted keeps busy screens easiest to read.',
-          icon: 'DARK_THEME',
-          key: 'liquidGlassClarity',
-          menuId: 'ytark-glass-clarity',
-          header: { title: 'Glass clarity', subtitle: 'How see-through glass surfaces are' },
-          options: [['clear', 'Clear'], ['balanced', 'Balanced'], ['frosted', 'Frosted']].map(([value, title]) => ({
-            id: `appearance.glassClarity.${value}`, title, value,
-          })),
-          dependsOn: glassDependency,
-        },
-        {
-          id: 'appearance.glassMotion', type: 'toggle', key: 'liquidGlassMotion',
-          title: 'Glass focus lens', icon: 'DARK_THEME',
-          description: 'A glass lens glides, stretches and settles on the focused item in glass menus and the paused player.',
-          dependsOn: glassDependency,
-        },
-        {
-          id: 'appearance.glassDock', type: 'toggle', key: 'liquidGlassPlayerDock',
-          title: 'Glass player bar', icon: 'VIDEO_YOUTUBE',
-          description: 'Joins the paused player buttons, from the channel icon to Settings, into one glass bar with no gaps.',
-          dependsOn: glassDependency,
-        },
-        {
-          id: 'appearance.glassBlur', type: 'toggle', key: 'liquidGlassBlur',
-          title: 'Blur behind glass', icon: 'DARK_THEME',
-          description: 'A light blur behind glass menus where the TV supports it. Never used over video. Turn off if menus feel slower.',
-          dependsOn: glassDependency,
+          description: 'See-through glass for menus, notices, the sidebar, search and the paused player. Combines with OLED Black.',
         },
         {
           id: 'appearance.oledBlack', type: 'toggle', key: 'oledBlack',
@@ -712,7 +678,7 @@ export function buildSettingsTree() {
             id: 'privacy.adBlock',
             type: 'toggle',
             title: 'Ad blocking',
-            description: 'Enabled by default. Independent of SponsorBlock and the logo.',
+            description: 'Removes video ads, the sponsored banner on Home, sponsored tiles and YouTube\'s own Premium offers. Separate from SponsorBlock.',
             icon: 'DOLLAR_SIGN',
             key: 'enableAdBlock',
             },
@@ -876,7 +842,7 @@ export function buildSettingsTree() {
             icon: 'ACCOUNT_CIRCLE',
             key: 'showAutomaticProfilePicker',
           },
-          { id: 'misc.reloadHome', type: 'toggle', title: t('settings.options.misc.options.reloadHomeOnStartup'), key: 'reloadHomeOnStartup' },
+          { id: 'misc.reloadHome', type: 'toggle', title: t('settings.options.misc.options.reloadHomeOnStartup'), description: 'Loads Home once more after the app opens when needed, so ad blocking and your feed settings apply to it from the start.', key: 'reloadHomeOnStartup' },
           {
             id: 'nav.fasterStartup',
             type: 'toggle',

@@ -4,10 +4,10 @@ window.queuedVideos = window.queuedVideos || {
 };
 
 import resolveCommand from '../resolveCommand.js';
+import { watchMediaTree } from '../utils/mediaWatch.js';
 
 const PLAYER_SELECTOR = '.html5-video-player';
 let player = null;
-let observer = null;
 let attachTimer = null;
 let attachAttempts = 0;
 let lastEndedVideoId = null;
@@ -91,36 +91,5 @@ function attachPlayer() {
   }
 }
 
-function observePlayer() {
-  if (typeof document === 'undefined' || !document.body || typeof MutationObserver === 'undefined') return;
-  observer = new MutationObserver(records => {
-    let relevant = false;
-    for (const record of records) {
-      const target = record.target;
-      if (target && target.closest && target.closest(PLAYER_SELECTOR)) {
-        relevant = true;
-        break;
-      }
-      for (const node of Array.from(record.addedNodes || [])) {
-        if (node.nodeType === 1 && ((node.matches && node.matches(PLAYER_SELECTOR))
-            || (node.querySelector && node.querySelector(PLAYER_SELECTOR)))) {
-          relevant = true;
-          break;
-        }
-      }
-      if (relevant) break;
-      for (const node of Array.from(record.removedNodes || [])) {
-        if (node === player || (node.nodeType === 1 && node.contains && node.contains(player))) {
-          relevant = true;
-          break;
-        }
-      }
-      if (relevant) break;
-    }
-    if (relevant) attachPlayer();
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
-}
-
-observePlayer();
+if (typeof document !== 'undefined') watchMediaTree(document, attachPlayer);
 attachPlayer();

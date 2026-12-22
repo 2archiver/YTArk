@@ -1,6 +1,7 @@
 import { CaptionFallback } from './captionFallback.js';
 import { createQualityNotice, nativeQualityToast } from './qualityNotice.js';
 import { configRead, configChangeEmitter } from '../config.js';
+import { watchMediaTree } from '../utils/mediaWatch.js';
 
 const PLAYER_SELECTOR = '.html5-video-player';
 const RETRY_DELAY_MS = 500;
@@ -9,10 +10,6 @@ const MAX_QUALITY_RETRIES = 12;
 function resolution(label) {
   const match = String(label || '').match(/(\d{3,4})/);
   return match ? Number(match[1]) : 0;
-}
-
-function isElement(node) {
-  return !!node && node.nodeType === 1;
 }
 
 class PreferredQualityHandler {
@@ -25,8 +22,7 @@ class PreferredQualityHandler {
     this.retryCount = 0;
     this.retryTimer = null;
     this.attachTimer = null;
-    this.reconcileTimer = null;
-    this.observer = null;
+    this.stopWatching = null;
     this.fallbackAttempted = false;
     this.destroyed = false;
     this.handleStateChange = this.handleStateChange.bind(this);
@@ -60,35 +56,12 @@ class PreferredQualityHandler {
   }
 
   observePlayerChanges() {
-    if (!this.document || !this.document.body || typeof MutationObserver === 'undefined') return;
-    if (this.observer) this.observer.disconnect();
-    this.observer = new MutationObserver(records => {
-      let relevant = false;
-      for (const record of records) {
-        for (const node of Array.from(record.addedNodes || [])) {
-          if (isElement(node) && ((node.matches && node.matches(PLAYER_SELECTOR + ', video'))
-              || (node.querySelector && node.querySelector(PLAYER_SELECTOR + ', video')))) {
-            relevant = true;
-            break;
-          }
-        }
-        if (relevant) break;
-        for (const node of Array.from(record.removedNodes || [])) {
-          if (node === this.player || node === this.video || (isElement(node) && node.contains && (node.contains(this.player) || node.contains(this.video)))) {
-            relevant = true;
-            break;
-          }
-        }
-        if (relevant) break;
-      }
-      if (relevant && this.reconcileTimer === null) {
-        this.reconcileTimer = setTimeout(() => {
-          this.reconcileTimer = null;
-          this.reconcilePlayer();
-        }, 100);
-      }
+    if (this.stopWatching) this.stopWatching();
+    this.stopWatching = watchMediaTree(this.document, () => {
+      if (this.destroyed) return;
+      const player = this.document.querySelector(PLAYER_SELECTOR);
+      if (player !== this.player || (player && this.document.querySelector('video') !== this.video)) this.reconcilePlayer();
     });
-    this.observer.observe(this.document.body, { childList: true, subtree: true });
   }
 
   reconcilePlayer() {
@@ -173,12 +146,10 @@ class PreferredQualityHandler {
     configChangeEmitter.removeEventListener('configChange', this.handleConfigChange);
     clearTimeout(this.attachTimer);
     clearTimeout(this.retryTimer);
-    clearTimeout(this.reconcileTimer);
     this.attachTimer = null;
     this.retryTimer = null;
-    this.reconcileTimer = null;
-    if (this.observer) this.observer.disconnect();
-    this.observer = null;
+    if (this.stopWatching) this.stopWatching();
+    this.stopWatching = null;
     this.detachPlayer();
   }
 

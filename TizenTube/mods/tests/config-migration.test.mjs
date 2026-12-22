@@ -165,7 +165,7 @@ describe('browser diagnostics migration', () => {
     const missing = await loadConfig(storage);
     assert.equal(missing.configRead('recordBrowserDiagnostics'), false);
     assert.equal(missing.configRead('enableAdBlock'), false);
-    assert.equal(missing.configRead('configSchemaVersion'), 12);
+    assert.equal(missing.configRead('configSchemaVersion'), 13);
     assert.equal(missing.configRead('startupDiagnosticRunKind'), undefined);
     assert.equal(Object.hasOwn(stored(storage), 'startupDiagnosticRunKind'), false);
 
@@ -211,9 +211,29 @@ describe('sidebar channel toggle retirement', () => {
     assert.deepEqual(config.configRead('disabledSidebarContents'), ['FEhistory']);
     assert.deepEqual(config.configRead('sidebarContentsOrder'), ['FEhome']);
     assert.equal(config.configRead('enableYtarkGuideEntry'), true);
-    assert.equal(config.configRead('configSchemaVersion'), 12);
+    assert.equal(config.configRead('configSchemaVersion'), 13);
     assert.equal(config.getConfigMeta().migratedFrom, 9);
     assert.deepEqual(config.getConfigMeta().retiredValues, { disableChannelsOnSidebar: true });
+  });
+});
+
+describe('Liquid Glass becomes one switch', () => {
+  it('keeps on or off exactly as it was and discards the four tuning settings, whatever they held', async () => {
+    for (const liquidGlass of [true, false]) {
+      const tuning = { liquidGlassClarity: 'frosted', liquidGlassMotion: false, liquidGlassPlayerDock: false, liquidGlassBlur: false };
+      const storage = propertyStorage({ [CONFIG_KEY]: JSON.stringify({
+        configSchemaVersion: 12, liquidGlass, ...tuning, oledBlack: true, showAutomaticProfilePicker: true,
+      }) });
+      const config = await loadConfig(storage);
+      assert.equal(config.configRead('liquidGlass'), liquidGlass);
+      for (const key of Object.keys(tuning)) {
+        assert.equal(config.configKeys().includes(key), false);
+        assert.equal(Object.hasOwn(stored(storage), key), false, `${key} is removed from storage`);
+      }
+      assert.equal(config.configRead('oledBlack'), true);
+      assert.equal(config.configRead('showAutomaticProfilePicker'), true, "Who's watching is untouched");
+      assert.equal(stored(storage).configSchemaVersion, 13);
+    }
   });
 });
 

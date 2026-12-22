@@ -22,9 +22,44 @@ Conventions:
 - Capabilities inherited from TizenTube and TizenTubeCobalt are listed under
   "Upstream base and inherited capabilities", not as YTArk additions.
 
-## [4.7.0] — Unreleased
+## [5.0.0] — Unreleased
 
-> Not yet published. Candidate tag `v4.7.0` · versionCode 4070000 · userscript `s53` · TizenTubeCobalt v2.0.3.
+> Not yet published. Candidate tag `v5.0.0` · versionCode 5000000 · userscript `s54` · TizenTubeCobalt v2.0.3.
+
+Home without the sponsored banner, and one faster Liquid Glass.
+
+### Fixed
+- **The sponsored Home banner is removed.** YouTube TV asks for Home and draws it before YTArk's script has loaded, so that first page never passed through the ad blocker. YTArk used to load Home once more on startup for this reason, and 4.1 stopped doing that when the app was already on Home. From then on the banner came back with every launch, and the wider filters in 4.7 never got to see it. YTArk now notices that Home was drawn without it and loads Home again, once.
+  - It waits while Who's watching, a YTArk panel or another page is open, and while you are pressing keys. A Home that already passed through YTArk is not loaded twice.
+  - Hidden Shorts, HQ thumbnails, long press, previews and hidden watched videos now apply to that first Home too, for the same reason.
+- **Ads are found anywhere on a page.** 4.7 looked for ad slots directly inside a few known lists. The whole response is now searched, including item sections and the page header, and more kinds of ad are recognised: the full-width banner card, ads dressed as normal video tiles, YouTube's own Premium offer rows, Shorts ads with the newer marker, and anything carrying YouTube's ad badge or "Sponsored" label. Banners without an ad label, sign-in rows and "Continue as guest" stay.
+- **The glass player bar is fully joined.** The grey pills inside the bar were meant to turn clear in 4.6.1, but the rule never applied while the bar had focus, which is whenever you see it.
+- **"Hide watched videos" off means off.** Pages chosen earlier kept hiding watched videos after the feature was switched off.
+- **Hiding Shorts covers the new grid layout** of the Shorts shelf on Home.
+- **One missing piece no longer stops the rest.** A video without an open command, a tab without content or a player service that is not ready yet could interrupt YTArk while it was preparing a page or starting up.
+
+### Changed
+- **Liquid Glass is one setting: on or off.** Glass clarity, Glass focus lens, Glass player bar and Blur behind glass are gone. If Liquid Glass was on it stays on, whatever the other four were set to.
+- **Liquid Glass covers more and looks the same everywhere.** The open sidebar is a glass pane, the closed one a soft fade over the page instead of a hard box, and the microphone, "More" and other round buttons match the search box. Notices, dialogs, tabs and search have proper rounded corners and one shared rim. The selected tab and every focused button keep YouTube's own colours, so their text stays readable. The YTArk Settings pop-up keeps its look.
+- **Liquid Glass does far less work.** Up to 4.7 every row you scrolled made YTArk search the page and repaint every glass surface. The surfaces are now labelled once and painted by the stylesheet. Only pop-ups and the open sidebar blur; the closed sidebar, search and tabs, which sit over moving rows, no longer do, and nothing over video does.
+  - Measured twice in desktop Chrome slowed down four times, on the stand-in page: moving through a menu took YTArk 13 to 15 ms of script instead of 37 to 45, and 55 to 62 ms of style work instead of 123 to 137. Total work while scrolling a row fell by 10% in one run and 44% in the other. These are desktop figures, not from a TV, and they leave out the graphics work that the removed blur saves.
+- **The gliding focus lens is gone.** It followed the focus a moment later, which looked like lag however fast it ran. The focused button in glass menus and the player bar now settles into place itself.
+- **Less work while scrolling, with or without glass.** The speed, queue and quality features share one page watcher instead of each checking every tile that appears, and preparing a tile no longer runs the whole response filter again.
+
+### Validation
+- The built script runs in desktop Chrome against a stand-in for the TV page (`tools/check_tv_page.mjs`, now part of CI): the page draws a banner before the script, and the check fails if the banner is still there after launch, if a glass surface is missing its pane, or if anything over video blurs.
+- Unit tests cover the banner from the 4.7 screenshot in nine different wrappings, the page header, mixed shelves, what must stay, when Home is and is not loaded again, and the settings upgrade.
+- The ad markers and the approach of searching the whole response follow [VacuumTube](https://github.com/shy1132/VacuumTube)'s ad blocker (MIT); the banner card name comes from [youtube-webos](https://github.com/webosbrew/youtube-webos).
+
+### Known limitations
+- Physical-TV checks of 5.0 are NOT RUN: that the banner is gone on a real account, how smooth the glass is, and how it looks on YouTube's own page.
+- The banner can be visible for a moment at launch, until Home has loaded again.
+- The "Sponsored" label is only recognised in English. The other ad markers do not depend on the language.
+- Glass is still not Apple's Liquid Glass: it does not bend what is behind it.
+
+## [4.7.0] — 2026-12-18
+
+> Published 2026-12-18 22:35 UTC as [YTArk 4.7](https://github.com/2archiver/YTArk/releases/tag/v4.7.0) · tag `v4.7.0` · versionCode 4070000 · userscript `s53` · TizenTubeCobalt v2.0.3.
 
 Ad-free Home on every visit and maintenance fixes.
 

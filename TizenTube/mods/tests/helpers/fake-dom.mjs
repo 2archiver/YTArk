@@ -63,6 +63,8 @@ export class FakeElement {
     };
   }
 
+  get parentElement() { return this.parentNode; }
+
   get id() { return this.getAttribute('id') || ''; }
 
   set id(value) { this.setAttribute('id', value); }

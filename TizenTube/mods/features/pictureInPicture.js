@@ -5,22 +5,35 @@ import resolveCommand from "../resolveCommand.js";
 window.isPipPlaying = false;
 let PlayerService = null;
 
+let loadAttempts = 0;
+
+/**
+ * Hook YouTube's player services. They can still be missing when the userscript
+ * arrives; that used to throw while the script was starting and took every
+ * other YTArk feature down with it. Now it is tried again for a while.
+ */
 function pipLoad() {
-    const mappings = Object.values(window._yttv).find(a => a && a.mappings);
-    PlayerService = mappings.get('PlayerService');
-    const PlaybackPreviewService = mappings.get('PlaybackPreviewService');
-    const PlaybackPreviewServiceStart = PlaybackPreviewService.start;
-    const PlaybackPreviewServiceStop = PlaybackPreviewService.stop;
+    let services = null;
+    try {
+        services = Object.values(window._yttv || {}).find(a => a && a.mappings && typeof a.get === 'function');
+        PlayerService = services ? services.get('PlayerService') || null : null;
+    } catch (_) { services = null; }
+    const preview = services ? services.get('PlaybackPreviewService') : null;
+    if (!PlayerService || !preview) {
+        if (loadAttempts++ < 60) setTimeout(pipLoad, 500);
+        return;
+    }
+    const start = preview.start;
+    const stop = preview.stop;
 
-
-    PlaybackPreviewService.start = function (...args) {
+    preview.start = function (...args) {
         if (window.isPipPlaying) return;
-        return PlaybackPreviewServiceStart.apply(this, args);
+        return start.apply(this, args);
     }
 
-    PlaybackPreviewService.stop = function (...args) {
+    preview.stop = function (...args) {
         if (window.isPipPlaying) return;
-        return PlaybackPreviewServiceStop.apply(this, args);
+        return stop.apply(this, args);
     }
 }
 

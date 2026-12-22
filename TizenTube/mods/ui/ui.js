@@ -5,6 +5,7 @@ import { createStartupStages, createSharedDiscovery, startDeferredStage } from '
 import { browserDiagnostics, remoteKeyCategory } from '../features/browserDiagnostics.js';
 import { createStartupNavigation } from '../features/startupNavigation.js';
 import { installStartupIntentGuard } from '../features/startupIntentGuard.js';
+import { createHomeFeedGuard, onHomeRoute } from '../features/homeFeedGuard.js';
 import { createSettingsInputOwner } from './settingsInputOwnership.js';
 import { createStartupGuideRefresh } from '../features/startupGuideRefresh.js';
 import css from './ui.css';
@@ -85,14 +86,7 @@ const startupNavigation = createStartupNavigation({
   configRead,
   resolveCommand,
   hasResolver: hasCommandResolver,
-  isHomeRoute: () => {
-    try {
-      const route = String(window.location.hash || '').replace(/^#/, '').split('?')[0];
-      return route === '' || route === '/';
-    } catch (_) {
-      return false;
-    }
-  },
+  isHomeRoute: () => onHomeRoute(),
   mark: (event, outcome) => {
     if (event === 'startup-navigation-dispatched') browserDiagnostics.recordNavigation(outcome);
     else if (event === 'startup-navigation-skipped') diagnosticMark(event, outcome);
@@ -104,6 +98,17 @@ const startupNavigation = createStartupNavigation({
 const startupIntentGuard = installStartupIntentGuard({
   documentObject: typeof document !== 'undefined' ? document : null,
   cancelNavigation: () => startupNavigation.cancelForUserInput(),
+});
+// The Home feed drawn before this script loaded never went through the response
+// hook (ads, Shorts, thumbnails...). The guard reloads it once if that happened.
+const homeFeedGuard = createHomeFeedGuard({
+  documentObject: typeof document !== 'undefined' ? document : null,
+  windowObject: window,
+  configRead,
+  reload: () => resolveCommand({ signalAction: { signal: 'SOFT_RELOAD_PAGE' } }),
+  ready: () => resolverObserved,
+  isBusy: hasVisibleYtarkModal,
+  mark: outcome => diagnosticMark('home-feed-guard', outcome),
 });
 const startupGuideRefresh = createStartupGuideRefresh({
   getExecutor: getCommandExecutor,
@@ -146,6 +151,7 @@ const startupStages = createStartupStages({
           try { patchResolveCommand(); }
           catch (_) { console.warn('[YTArk] The TV command resolver could not be patched.'); }
         }
+        homeFeedGuard.start();
         return true;
       },
     },

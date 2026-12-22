@@ -1,9 +1,9 @@
 import { configRead, configChangeEmitter } from '../config.js';
 import { showModal, buttonItem, overlayPanelItemListRenderer } from './ytUI.js';
+import { watchMediaTree } from '../utils/mediaWatch.js';
 import { t } from 'i18next';
 
 let activeVideo = null;
-let videoObserver = null;
 let attachTimer = null;
 let attachAttempts = 0;
 const handledKeys = new Set();
@@ -61,43 +61,12 @@ function attachVideo() {
   }
 }
 
-function observeVideos() {
-  if (typeof document === 'undefined' || !document.body || typeof MutationObserver === 'undefined') return;
-  if (videoObserver) videoObserver.disconnect();
-  videoObserver = new MutationObserver(records => {
-    let relevant = false;
-    for (const record of records) {
-      if (record.target && record.target.closest && record.target.closest('video')) {
-        relevant = true;
-        break;
-      }
-      for (const node of Array.from(record.addedNodes || [])) {
-        if (node.nodeType === 1 && ((node.matches && node.matches('video'))
-            || (node.querySelector && node.querySelector('video')))) {
-          relevant = true;
-          break;
-        }
-      }
-      if (relevant) break;
-      for (const node of Array.from(record.removedNodes || [])) {
-        if (node === activeVideo || (node.nodeType === 1 && node.contains && node.contains(activeVideo))) {
-          relevant = true;
-          break;
-        }
-      }
-      if (relevant) break;
-    }
-    if (relevant) attachVideo();
-  });
-  videoObserver.observe(document.body, { childList: true, subtree: true });
-}
-
 configChangeEmitter.addEventListener('configChange', event => {
   if (event.detail && event.detail.key === 'videoSpeed') applySavedSpeed(activeVideo);
 });
 
 if (typeof document !== 'undefined') {
-  observeVideos();
+  watchMediaTree(document, attachVideo);
   attachVideo();
 }
 

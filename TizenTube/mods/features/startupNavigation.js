@@ -56,8 +56,9 @@ export function createStartupNavigation({
       catch (error) {
         if (typeof warn === 'function') { try { warn(error); } catch (_) { /* best effort */ } }
       }
-      // A cold start that already sits on Home does not need the soft reload:
-      // it would rebuild the same feed the app just loaded. An explicit
+      // A cold start that already sits on Home is left to the Home feed guard
+      // (features/homeFeedGuard.js), which reloads it once if that first feed
+      // was drawn before YTArk's response hook existed. An explicit
       // destination always wins, and a non-Home or unknown route keeps the
       // old reload so a restored session still returns to Home.
       if (!destination && typeof isHomeRoute === 'function') {

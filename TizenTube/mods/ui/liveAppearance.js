@@ -1,257 +1,252 @@
 import {
-  GLASS_RIM, GLASS_SHEEN, GLASS_TEXT_SHADOW, SELECTED_TAB_FILL, SELECTED_TAB_RIM, SELECTED_TAB_SHEEN,
-  TAB_RIM, clarityOf, glassBackdrop, glassTint, PANEL_RIM, panelBackdrop, panelTint,
-} from './glassTokens.js';
+  SIDEBAR_CLOSED, SIDEBAR_STATE_CLASS, SURFACE_ATTRIBUTE,
+} from './appearanceStyles.js';
 
-/** Live TV components keep semantic element names even when CSS classes are
- * obfuscated. Inline fallbacks avoid depending on a conditional CSS parser.
- * No media, artwork, fullscreen overlay stage or arbitrary descendants are painted. */
-export const LIVE_OLED = [
-  '#container', '#app-background', 'ytlr-tv-browse-renderer', 'ytlr-tv-surface-content-renderer',
-  'ytlr-guide-response', 'ytlr-classic-search-page', 'ytlr-account-selector',
-  'yt-overlay-toast-renderer',
-];
-export const LIVE_GLASS = [
-  'ytlr-guide-response', 'ytlr-search-bar ytlr-text-box',
-  'yt-overlay-toast-renderer',
-  '[role="tablist"]', '[role="tablist"] > [role="tab"]', '[role="tab"][aria-selected="true"]',
-];
+/**
+ * Finds the few surfaces OLED Black and Liquid Glass cannot name with a plain
+ * selector, and labels them once. The stylesheet does all the painting.
+ *
+ * Up to 4.7 this module painted instead: it searched the page for some twenty
+ * selectors for every node YouTube TV added or removed, and on a match it
+ * stripped and rewrote the inline styles of every themed element, forcing the
+ * whole surface (blur included) to be redrawn. Scrolling a row did that over
+ * and over. Now a burst of changes costs one check per frame that compares a
+ * few live collections, and nothing already labelled is touched again.
+ */
+
 const PANEL_HEADER = 'ytlr-overlay-panel-header-renderer';
-// 4.6.0 also watched the progress bar to place a pause dock, which repainted
-// every glass surface whenever the player controls appeared. The 4.6.1 player
-// bar is static CSS, so playback controls no longer wake the painter.
-const INTEREST = [...LIVE_OLED, ...LIVE_GLASS, PANEL_HEADER].join(',');
-/** Marks nodes YTArk painted as glass, so the focus lens knows its scope. */
-export const GLASS_ATTRIBUTE = 'data-ytark-glass';
-const ORIGINAL_ATTRIBUTE = 'data-ytark-appearance-original';
-const SAFE_PROPERTY = /^(?:background-(?:color|image)|box-sizing|backdrop-filter|box-shadow|text-shadow|border-(?:(?:top|right|bottom|left)-(?:color|width|style)|(?:top-left|top-right|bottom-left|bottom-right)-radius))$/;
-const MEDIA = 'video, img, canvas, svg, ytlr-thumbnail-details, .caption-window, .captions-text';
-export function createLiveAppearance({ documentObject, read, windowObject = null } = {}) {
-  const d = documentObject;
+const PANEL_CLASSES = ['ytLrOverlayPanelRendererContent', 'ytLrOverlayTwoPanelRendererActionPanel', 'ytLrAnimatedOverlayContainer'];
+const SIDEBAR = 'ytlr-guide-response';
+const SIDEBAR_BODY = 'ytLrGuideResponseContainer';
+const BUTTON = 'ytlr-button';
+/** Buttons in these already have their own treatment, or belong to artwork. */
+const NOT_A_CONTROL = ['ytlr-player-actions-container', SIDEBAR, `[${SURFACE_ATTRIBUTE}="panel"]`, 'ytlr-tile-renderer'].join(',');
+
+const SETTLE_MS = 400;
+const RECHECK_MS = 180;
+const MAX_CONTROLS_PER_PASS = 40;
+
+export function createLiveAppearance({ documentObject: d, read, windowObject = null } = {}) {
   const w = windowObject || (d && d.defaultView);
-  const originals = new Map();
+  const labelled = new Map();
+  let judged = new WeakSet(); // buttons already looked at
   let observer = null;
-  let routeObserver = null;
-  let lastWatch = false;
-  let timer = null;
-  let running = false;
-  let full = false;
-  let applying = false;
-  let mediaQuery = null;
-  const onTransparencyChange = () => queue(true);
-  let counts = { oled:0, glass:0, blur:false, dock:false };
-  const enabled = () => read('oledBlack') === true || read('liquidGlass') === true;
-  function remember(node, key) {
-    if (!originals.has(node)) {
-      // Navigation animations may clone themed components. A bounded snapshot
-      // travels with such a clone so disabling the theme still restores it.
-      let saved = [];
-      try {
-        const value = JSON.parse(node.getAttribute?.(ORIGINAL_ATTRIBUTE) || 'null');
-        if (Array.isArray(value) && value.length <= 32) saved = value.filter(entry =>
-          Array.isArray(entry) && SAFE_PROPERTY.test(entry[0]) && Array.isArray(entry[1])
-          && typeof entry[1][0] === 'string' && entry[1][0].length <= 1024
-          && ['', 'important'].includes(entry[1][1]));
-      } catch (_) { /* malformed metadata never changes unrelated styles */ }
-      originals.set(node, new Map(saved));
+  let frame = null;
+  let controlTimer = null;
+  let recheckTimer = null;
+  let lastChangeAt = 0;
+  let rechecks = 0;
+  let live = null;
+  let sidebarBody = null;
+
+  const glassOn = () => read('liquidGlass') === true;
+  const enabled = () => glassOn() || read('oledBlack') === true;
+  const later = (fn, ms) => (w?.setTimeout || setTimeout)(fn, ms);
+  const cancelLater = id => (w?.clearTimeout || clearTimeout)(id);
+  const time = () => (w?.performance?.now ? w.performance.now() : Date.now());
+  const list = nodes => Array.from(nodes || []);
+
+  /** Live collections: reading `.length` costs nothing while the page is still. */
+  function collections() {
+    if (!live) {
+      const byTag = name => (d.getElementsByTagName ? d.getElementsByTagName(name) : d.querySelectorAll(name));
+      const byClass = name => (d.getElementsByClassName ? d.getElementsByClassName(name) : d.querySelectorAll(`.${name}`));
+      const fresh = {
+        get headers() { return byTag(PANEL_HEADER); },
+        get panels() { return PANEL_CLASSES.map(byClass); },
+        get sidebars() { return byTag(SIDEBAR); },
+        get closed() { return byClass(SIDEBAR_CLOSED); },
+        get buttons() { return byTag(BUTTON); },
+      };
+      // A document without live collections is queried again each time.
+      live = d.getElementsByTagName && d.getElementsByClassName
+        ? { headers: fresh.headers, panels: fresh.panels, sidebars: fresh.sidebars, closed: fresh.closed, buttons: fresh.buttons }
+        : fresh;
     }
-    const props = originals.get(node);
-    if (!props.has(key)) props.set(key, [node.style.getPropertyValue(key), node.style.getPropertyPriority(key)]);
+    return live;
   }
-  function paint(node, values) {
-    if (!node || !node.style || node.matches?.(MEDIA)) return;
-    if (!originals.has(node) && originals.size >= 256) return;
-    for (const key of Object.keys(values)) {
-      remember(node, key);
-      if (node.style.getPropertyValue(key) !== values[key] || node.style.getPropertyPriority(key) !== 'important') {
-        node.style.setProperty(key, values[key], 'important');
-      }
-    }
-    node.setAttribute?.(ORIGINAL_ATTRIBUTE, JSON.stringify([...originals.get(node)]));
+
+  function label(node, name) {
+    if (!node || labelled.get(node) === name) return;
+    labelled.set(node, name);
+    node.setAttribute(SURFACE_ATTRIBUTE, name);
   }
-  function restore(node) {
-    const props = originals.get(node);
-    if (!props) return;
-    for (const [key, [value, priority]] of props) {
-      if (value) node.style.setProperty(key, value, priority);
-      else node.style.removeProperty(key);
-    }
-    originals.delete(node);
-    node.removeAttribute?.(ORIGINAL_ATTRIBUTE);
-    node.removeAttribute?.(GLASS_ATTRIBUTE);
+  function unlabel(node) {
+    labelled.delete(node);
+    node.removeAttribute?.(SURFACE_ATTRIBUTE);
   }
-  function nodes(selector) { try { return Array.from(d.querySelectorAll(selector)); } catch (_) { return []; } }
-  function blurSupported() { try { return !!w?.CSS?.supports?.('backdrop-filter', 'blur(4px)'); } catch (_) { return false; } }
-  const isWatch = () => /WEB_PAGE_TYPE_(WATCH|SHORTS)/.test(d.body.className || '');
-  function panelSurfaces() {
-    const viewport = w?.innerWidth || d.documentElement?.clientWidth || 0;
-    const height = w?.innerHeight || d.documentElement?.clientHeight || 0;
-    if (!viewport) return [];
-    // Renderer content can itself be a fullscreen host. Only theme a visibly
-    // bounded panel; never paint the full-screen overlay that contains it.
-    const panels = new Set(nodes('.ytLrOverlayPanelRendererContent, .ytLrOverlayTwoPanelRendererActionPanel').filter(node => {
+
+  const viewport = () => ({
+    width: w?.innerWidth || d.documentElement?.clientWidth || 0,
+    height: w?.innerHeight || d.documentElement?.clientHeight || 0,
+  });
+  function isBounded(rect, view) {
+    return !!rect && rect.width >= view.width * 0.15 && rect.width < view.width * 0.85
+      && (!view.height || rect.height <= view.height * 1.05);
+  }
+
+  /** The bounded side panel around a header; its renderer can fill the screen. */
+  function panelAround(header, view) {
+    let found = null;
+    for (let node = header.parentElement; node && node !== d.body; node = node.parentElement) {
+      if (labelled.get(node) === 'panel') return node;
       const rect = node.getBoundingClientRect?.();
-      return !!rect && rect.width >= viewport * 0.15 && rect.width < viewport * 0.85
-        && (!height || rect.height <= height * 1.05);
-    }));
-    for (const header of nodes(PANEL_HEADER)) {
-      // The semantic panel renderer may span the entire screen. Find the
-      // bounded side panel around its header, never style the fullscreen host.
-      let candidate = null;
-      for (let node = header.parentElement; node && node !== d.body; node = node.parentElement) {
-        const rect = node.getBoundingClientRect?.();
-        if (!rect || rect.width <= 0) continue;
-        if (rect.width >= viewport * 0.85) break;
-        if (rect.width >= viewport * 0.15) candidate = node;
-      }
-      if (candidate) panels.add(candidate);
+      if (!rect || rect.width <= 0) continue;
+      if (rect.width >= view.width * 0.85) break;
+      if (rect.width >= view.width * 0.15) found = node;
     }
-    return [...panels];
+    return found;
   }
-  /** Status only: the player bar itself is static CSS (see buildPlayerBarCss). */
-  function noteBar(watch) {
-    counts.dock = watch && read('liquidGlass') === true && read('liquidGlassPlayerDock') !== false;
+
+  function findPanels() {
+    const { headers, panels } = collections();
+    const candidates = panels.flatMap(list).filter(node => labelled.get(node) !== 'panel');
+    const loose = list(headers).filter(header => !insidePanel(header));
+    if (!candidates.length && !loose.length) return true;
+    const view = viewport();
+    if (!view.width) return false;
+    let settled = true;
+    for (const node of candidates) {
+      const rect = node.getBoundingClientRect?.();
+      if (isBounded(rect, view)) label(node, 'panel');
+      else if (!rect || rect.width <= 0) settled = false; // still opening
+    }
+    for (const header of loose) {
+      if (insidePanel(header)) continue;
+      const panel = panelAround(header, view);
+      if (panel) label(panel, 'panel');
+      else settled = false;
+    }
+    return settled;
   }
-  function apply() {
-    if (!d || !d.body || applying) return;
-    applying = true;
-    try {
-      for (const node of [...originals.keys()]) restore(node);
-      counts = { oled:0, glass:0, blur:blurSupported(), dock:false };
-      if (!enabled()) {
-        noteBar(false);
-        if (observer) observer.disconnect();
-        observer=null; routeObserver?.disconnect(); routeObserver=null; running=false;
-        mediaQuery?.removeEventListener?.('change', onTransparencyChange);
-        mediaQuery=null;
-        return;
-      }
-      const watch = isWatch();
-      lastWatch = watch;
-      const panels = panelSurfaces();
-      if (read('oledBlack') === true) {
-        for (const node of [...nodes(LIVE_OLED.join(',')), ...panels]) {
-          // Browse surfaces can cover the separate player layer in watch mode.
-          if (watch && node.matches?.('ytlr-tv-browse-renderer, ytlr-tv-surface-content-renderer')) continue;
-          paint(node, {'background-color':'rgb(0, 0, 0)', 'background-image':'none'});
-          counts.oled += 1;
+  function insidePanel(node) {
+    for (let current = node.parentElement; current && current !== d.body; current = current.parentElement) {
+      if (labelled.get(current) === 'panel') return true;
+    }
+    return false;
+  }
+
+  function findSidebar() {
+    const { sidebars, closed } = collections();
+    if (closed.length && !d.documentElement.classList.contains(SIDEBAR_STATE_CLASS)) {
+      d.documentElement.classList.add(SIDEBAR_STATE_CLASS);
+    }
+    for (const host of list(sidebars)) {
+      const state = labelled.get(host);
+      if (state && (state !== 'clear' || (sidebarBody && sidebarBody.isConnected !== false))) continue;
+      const body = host.querySelector?.(`.${SIDEBAR_BODY}`) || null;
+      const target = body || host;
+      const view = viewport();
+      const rect = target.getBoundingClientRect?.();
+      if (!rect || rect.width <= 0) continue;
+      label(target, view.width && rect.width <= view.width * 0.45 ? 'sidebar' : 'sidebar-wide');
+      if (body) { label(host, 'clear'); sidebarBody = body; }
+    }
+  }
+
+  /**
+   * Round grey buttons ("More", channel page actions). Which element paints the
+   * pill is not visible from its name, so its computed style decides. Runs only
+   * once the page has been still for a moment, and once per button.
+   */
+  function findControls() {
+    if (!glassOn() || !w?.getComputedStyle) return;
+    let budget = MAX_CONTROLS_PER_PASS;
+    for (const button of list(collections().buttons)) {
+      if (judged.has(button)) continue;
+      if (budget-- <= 0) { waitForStillness(); return; }
+      judged.add(button);
+      if (button.closest?.(NOT_A_CONTROL)) continue;
+      for (const node of [button, ...list(button.children).slice(0, 3)]) {
+        let style;
+        try { style = w.getComputedStyle(node); } catch (_) { break; }
+        const alpha = /^rgba\([^)]*,\s*(0?\.\d+)\)$/.exec(style?.backgroundColor || '');
+        const height = node.getBoundingClientRect?.().height || 0;
+        if (!alpha || Number(alpha[1]) > 0.5 || height <= 0) continue;
+        const radius = style.borderTopLeftRadius || '';
+        if (radius.endsWith('%') ? parseFloat(radius) >= 40 : parseFloat(radius) >= height * 0.4) {
+          label(node, 'control');
+          break;
         }
       }
-      if (enabled()) for (const header of nodes(PANEL_HEADER)) {
-        paint(header, {'background-color':'transparent', 'background-image':'none'});
-      }
-      if (read('liquidGlass') === true) {
-        let reduce = false;
-        try { reduce = w?.matchMedia?.('(prefers-reduced-transparency: reduce)').matches === true; } catch (_) { /* unavailable */ }
-        const oled = read('oledBlack') === true;
-        const clarity = clarityOf(read('liquidGlassClarity'));
-        // Never blur over the player: it is the most expensive place to blur
-        // and, over a separate video surface, it can render as a solid box.
-        const blurAllowed = counts.blur && !reduce && !watch && read('liquidGlassBlur') !== false;
-        counts.blur = blurAllowed;
-        // Off the player, side-panel pop-ups (YTArk Settings and the like)
-        // keep the 4.6.0 look the owner asked to keep.
-        const keepPanelLook = new Set(watch ? [] : panels);
-        for (const node of [...nodes(LIVE_GLASS.join(',')), ...panels]) {
-          const settingsPanel = keepPanelLook.has(node);
-          const tabList = node.matches?.('[role="tablist"]');
-          const tab = node.matches?.('[role="tab"]');
-          const selectedTab = tab && node.getAttribute?.('aria-selected') === 'true';
-          const small = node.matches?.('ytlr-search-bar ytlr-text-box, yt-overlay-toast-renderer');
-          // Clear glass: a light tint (38% at Balanced, the level 4.4.3 used
-          // for the see-through quality notice) with rim light and sheen. On
-          // the watch page the tint is a little lighter, never blurred, and a
-          // text shadow keeps white text legible over bright video.
-          let values;
-          if (tab && !selectedTab) {
-            values = { 'background-color':'transparent', 'background-image':'none', 'box-shadow':'none' };
-          } else if (tab) {
-            values = { 'background-color':SELECTED_TAB_FILL, 'background-image':SELECTED_TAB_SHEEN, 'box-shadow':SELECTED_TAB_RIM };
-          } else if (reduce) {
-            values = { 'background-color':oled ? 'rgb(0, 0, 0)' : 'rgb(20, 24, 32)', 'background-image':'none', 'box-shadow':GLASS_RIM };
-          } else if (settingsPanel) {
-            values = {
-              'background-color':panelTint({ clarity, oled, blur:blurAllowed }),
-              'background-image':GLASS_SHEEN,
-              'box-shadow':PANEL_RIM,
-            };
-          } else {
-            const overVideo = watch;
-            values = {
-              'background-color':glassTint({ clarity, oled, watch:overVideo, small }),
-              'background-image':GLASS_SHEEN,
-              'box-shadow':tabList ? TAB_RIM : GLASS_RIM,
-            };
-            if (overVideo) values['text-shadow'] = GLASS_TEXT_SHADOW;
-          }
-          values['backdrop-filter'] = !blurAllowed || tab ? 'none'
-            : settingsPanel ? panelBackdrop(clarity) : glassBackdrop(clarity, { small: small || tabList });
-          paint(node, values);
-          if (!tab) node.setAttribute?.(GLASS_ATTRIBUTE, 'true');
-          counts.glass += 1;
-        }
-      }
-      noteBar(watch);
-    } finally { applying = false; }
+    }
   }
-  function queue(needsFull) {
-    full = full || needsFull;
-    if (timer !== null) return;
-    const later = w?.requestAnimationFrame ? callback => w.requestAnimationFrame(callback) : callback => setTimeout(callback, 16);
-    timer = later(() => {
-      timer = null;
-      if (!running || !enabled()) { full=false; return; }
-      for (const node of [...originals.keys()]) if (node.isConnected === false) restore(node);
-      if (full) apply();
-      full=false;
-    });
+  function waitForStillness() {
+    if (controlTimer !== null || !glassOn()) return;
+    controlTimer = later(() => {
+      controlTimer = null;
+      if (time() - lastChangeAt < SETTLE_MS) waitForStillness();
+      else findControls();
+    }, SETTLE_MS);
   }
+
+  /** One pass. Cheap when nothing new appeared. */
+  function scan() {
+    if (!d?.body || !enabled()) return;
+    for (const node of [...labelled.keys()]) if (node.isConnected === false) unlabel(node);
+    const settled = findPanels();
+    if (glassOn()) findSidebar();
+    if (settled) rechecks = 0;
+    else if (recheckTimer === null && rechecks < 5) {
+      // A panel that is still sliding in has no size yet.
+      rechecks += 1;
+      recheckTimer = later(() => { recheckTimer = null; scan(); }, RECHECK_MS);
+    }
+    waitForStillness();
+  }
+
+  function onChange() {
+    lastChangeAt = time();
+    if (frame !== null) return;
+    const next = w?.requestAnimationFrame ? fn => w.requestAnimationFrame(fn) : fn => later(fn, 16);
+    frame = next(() => { frame = null; scan(); });
+  }
+
   function start() {
-    if (!d || !d.body || running || !enabled()) return;
-    running = true;
-    try {
-      mediaQuery=w?.matchMedia?.('(prefers-reduced-transparency: reduce), (prefers-reduced-motion: reduce)') || null;
-      mediaQuery?.addEventListener?.('change', onTransparencyChange);
-    } catch (_) { /* unavailable */ }
+    if (observer || !d?.body || !enabled()) return;
     const Observer = w?.MutationObserver || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
     if (!Observer) return;
-    observer = new Observer(records => {
-      if (!enabled() || applying) return;
-      for (const record of records) {
-        for (const node of [...record.addedNodes || [], ...record.removedNodes || []]) {
-          if (node.nodeType === 1 && (node.matches?.(INTEREST) || node.querySelector?.(INTEREST))) { queue(true); break; }
-        }
-      }
-    });
-    // Deliberately omit style attributes: our own writes cannot form a loop.
-    observer.observe(d.body, { childList:true, subtree:true });
-    lastWatch = isWatch();
-    routeObserver = new Observer(() => {
-      const watch = isWatch();
-      if (watch !== lastWatch) { lastWatch = watch; queue(true); }
-    });
-    routeObserver.observe(d.body, { attributes:true, attributeFilter:['class'] });
+    observer = new Observer(onChange);
+    observer.observe(d.body, { childList: true, subtree: true });
   }
-  function status() {
-    const sample = nodes('#container')[0];
-    let background = 'unavailable';
-    try { if (sample && w?.getComputedStyle) background = w.getComputedStyle(sample).backgroundColor; } catch (_) { /* unavailable */ }
-    return { ...counts, background, managedNodes:originals.size };
-  }
-  function destroy() {
-    running = false;
-    mediaQuery?.removeEventListener?.('change', onTransparencyChange);
-    mediaQuery=null;
+
+  function stop() {
     if (observer) observer.disconnect();
-    observer=null;
-    routeObserver?.disconnect(); routeObserver=null;
-    if (timer !== null) {
-      if (w?.cancelAnimationFrame) w.cancelAnimationFrame(timer); else clearTimeout(timer);
-      timer=null;
-    }
-    for (const node of [...originals.keys()]) restore(node);
-    noteBar(false);
-    full=false;
+    observer = null;
+    for (const id of [controlTimer, recheckTimer]) if (id !== null) cancelLater(id);
+    if (frame !== null) (w?.cancelAnimationFrame || cancelLater)(frame);
+    controlTimer = null;
+    recheckTimer = null;
+    frame = null;
+    rechecks = 0;
+    for (const node of [...labelled.keys()]) unlabel(node);
+    judged = new WeakSet();
+    sidebarBody = null;
+    d?.documentElement?.classList?.remove(SIDEBAR_STATE_CLASS);
   }
-  return { apply, start, status, destroy };
+
+  /** Follow the settings: label the page when a theme is on, clean up when not. */
+  function sync() {
+    if (!enabled()) { stop(); return; }
+    if (!glassOn()) for (const [node, name] of [...labelled]) if (name !== 'panel') unlabel(node);
+    start();
+    scan();
+  }
+
+  function status() {
+    let background = 'unavailable';
+    let sheet = false;
+    try {
+      const sample = d.querySelector('#container');
+      if (sample && w?.getComputedStyle) background = w.getComputedStyle(sample).backgroundColor;
+      sheet = !enabled() || w.getComputedStyle(d.documentElement).getPropertyValue('--ytark-theme').trim() === '1';
+    } catch (_) { /* unavailable */ }
+    const count = name => [...labelled.values()].filter(value => value === name).length;
+    let blur = false;
+    try { blur = !!w?.CSS?.supports?.('backdrop-filter', 'blur(4px)'); } catch (_) { /* unavailable */ }
+    return { background, blur, sheet, panels: count('panel'), sidebar: count('sidebar') + count('sidebar-wide'), controls: count('control') };
+  }
+
+  return { start, scan, sync, stop, status, findControls };
 }
+

@@ -48,9 +48,12 @@ import { isSafeStartupDestination } from './features/startupDestination.js';
 
 //   11           Clears only ambiguous legacy hidden 'search' once. Reselect
 //                Search/Shorts explicitly; other hidden IDs and order survive.
+//   13           YTArk 5.0: Liquid Glass is one switch. The four tuning settings
+//                (clarity, focus lens, player bar, blur) are discarded; whether
+//                Liquid Glass itself is on or off is kept.
 
 const CONFIG_KEY = 'ytaf-configuration';
-export const CONFIG_SCHEMA_VERSION = 12;
+export const CONFIG_SCHEMA_VERSION = 13;
 
 /**
  * Preferences that no longer exist, with the schema that retired them.
@@ -92,6 +95,9 @@ export const CONFIG_SCHEMA_VERSION = 12;
  *                         (`enableShrinkingThumbnails`); its effective
  *                         visual choice is migrated once first
  *                         (see migrateConfig)
+ *   liquidGlassClarity / liquidGlassMotion / liquidGlassPlayerDock /
+ *   liquidGlassBlur       the 4.6 Liquid Glass tuning settings; `liquidGlass`
+ *                         is the one switch left and keeps its value
  */
 export const RETIRED_KEYS = Object.freeze([
   'userAgentProfile',
@@ -112,6 +118,10 @@ export const RETIRED_KEYS = Object.freeze([
   'routeColor',
   'disableEnlargingThumbnails',
   'disableChannelsOnSidebar',
+  'liquidGlassClarity',
+  'liquidGlassMotion',
+  'liquidGlassPlayerDock',
+  'liquidGlassBlur',
 ]);
 /** Presence of YouTube TV's own storage means the app has run before. Only the
  * existence of the key is checked; its contents are never read. */
@@ -187,11 +197,6 @@ const defaultConfig = {
   // 4.4 uses new keys: the broken pre-3.0 uiTheme is never resurrected.
   oledBlack: false,
   liquidGlass: false,
-  // 4.6 Liquid Glass tuning; each only matters while liquidGlass is on.
-  liquidGlassClarity: 'balanced',
-  liquidGlassMotion: true,
-  liquidGlassPlayerDock: true,
-  liquidGlassBlur: true,
   showQualityNotice: true,
   enableCaptionFallback: false,
   preferredAudioLanguage: 'en',
@@ -284,9 +289,6 @@ const SANITIZERS = {
   },
   launchToOnStartup(value) {
     return value === null || isSafeStartupDestination(value) ? value : null;
-  },
-  liquidGlassClarity(value, fallback) {
-    return ['clear', 'balanced', 'frosted'].includes(value) ? value : fallback;
   },
   ytSettingsLayout(value) {
     return sanitizeLayout(value);

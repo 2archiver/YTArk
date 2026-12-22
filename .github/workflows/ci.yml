@@ -307,3 +307,59 @@ jobs:
       - name: Surface repack integration diagnostics
         if: failure()
         run: python3 tools/ci_diagnostics.py "$RUNNER_TEMP/repack.log" "$RUNNER_TEMP/dex-contract.log"
+
+  tv-page:
+    name: Built userscript in Chromium against a TV page model
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: TizenTube/mods/package-lock.json
+
+      - name: Build the userscript
+        working-directory: TizenTube/mods
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Build the previous release for a before/after comparison
+        # On request only (workflow_dispatch): it adds pictures and timings of
+        # the last published version. The checks never depend on it.
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          git fetch --depth 1 origin "refs/tags/$tag"
+          git worktree add "$RUNNER_TEMP/previous" FETCH_HEAD
+          cd "$RUNNER_TEMP/previous/TizenTube/mods"
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Check banner removal, profile picker and Liquid Glass in Chromium
+        run: |
+          set -euo pipefail
+          # Chromium is preinstalled on the runner. The page is a model of the
+          # TV frontend, so this proves behaviour and rendering, not a TV run.
+          set -- --bundle TizenTube/dist/userScript.js --out "$RUNNER_TEMP/tv-page"
+          previous="$RUNNER_TEMP/previous/TizenTube/dist/userScript.js"
+          if test -f "$previous"; then set -- "$@" --baseline "$previous"; fi
+          node tools/check_tv_page.mjs "$@"
+
+      - name: Keep the pictures and timings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tv-page
+          path: ${{ runner.temp }}/tv-page
+          if-no-files-found: warn
+          retention-days: 14

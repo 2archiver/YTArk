@@ -2,7 +2,9 @@
  * YTArk appearance manager.
  *
  * Owns exactly one managed <style data-ytark-managed-theme="true"> element and
- * two root classes on <html>:
+ * these root classes on <html>:
+ *   - `ytark-liquid-glass`     "Liquid Glass"
+ *   - `ytark-oled-black`       "OLED Black"
  *   - `ytark-no-player-scrim`  "Remove player dimming"
  *   - `ytark-hide-watermark`   "Hide channel watermark" (DOM safety net)
  *
@@ -15,24 +17,21 @@
  */
 
 import { createLiveAppearance } from './liveAppearance.js';
-import { createGlassLens } from './glassLens.js';
 import { configRead, configChangeEmitter } from '../config.js';
-import { CLARITY_CLASSES, ROOT_CLASSES, buildAppearanceCss } from './appearanceStyles.js';
-import { clarityOf } from './glassTokens.js';
+import { ROOT_CLASSES, buildAppearanceCss } from './appearanceStyles.js';
 
 const STYLE_ATTRIBUTE = 'data-ytark-managed-theme';
 const STYLE_SELECTOR = `style[${STYLE_ATTRIBUTE}="true"]`;
-const WATCHED_KEYS = ['removePlayerScrim', 'hidePlayerWatermark', 'oledBlack', 'liquidGlass',
-  'liquidGlassClarity', 'liquidGlassMotion', 'liquidGlassPlayerDock', 'liquidGlassBlur'];
+const WATCHED_KEYS = ['removePlayerScrim', 'hidePlayerWatermark', 'oledBlack', 'liquidGlass'];
 const STATIC_CSS = buildAppearanceCss();
 
 let live = null;
-let lens = null;
 let managedStyle = null;
 let rootObserver = null;
 let headObserver = null;
 let styleRestorations = 0;
 let lastWrittenCss = null;
+let adopted = false;
 
 /** Cap on re-creating the managed stylesheet if the frontend keeps removing it. */
 export const MAX_STYLE_RESTORATIONS = 5;
@@ -94,16 +93,8 @@ function setClass(element, name, enabled) {
 
 /** Desired root classes for the current configuration. */
 export function desiredRootClasses() {
-  const glass = configRead('liquidGlass') === true;
-  const clarity = clarityOf(configRead('liquidGlassClarity'));
-  const clarityClasses = {};
-  for (const [level, name] of Object.entries(CLARITY_CLASSES)) clarityClasses[name] = glass && level === clarity;
   return {
-    [ROOT_CLASSES.glass]: glass,
-    ...clarityClasses,
-    [ROOT_CLASSES.motion]: glass && configRead('liquidGlassMotion') !== false,
-    [ROOT_CLASSES.dock]: glass && configRead('liquidGlassPlayerDock') !== false,
-    [ROOT_CLASSES.blur]: glass && configRead('liquidGlassBlur') !== false,
+    [ROOT_CLASSES.glass]: configRead('liquidGlass') === true,
     [ROOT_CLASSES.oled]: configRead('oledBlack') === true,
     [ROOT_CLASSES.noScrim]: configRead('removePlayerScrim') === true,
     [ROOT_CLASSES.hideWatermark]: configRead('hidePlayerWatermark') === true,
@@ -147,6 +138,7 @@ function watchHead(d) {
     if (styleRestorations >= MAX_STYLE_RESTORATIONS) {
       if (headObserver) headObserver.disconnect();
       headObserver = null;
+      adoptSheet(d);
       return;
     }
     let present = false;
@@ -168,6 +160,20 @@ function watchHead(d) {
   headObserver.observe(d.head, { childList: true });
 }
 
+/**
+ * Last resort when the frontend keeps emptying <head>: attach the same rules to
+ * the document itself, where there is no node to remove.
+ */
+function adoptSheet(d) {
+  if (adopted || typeof CSSStyleSheet !== 'function' || !d.adoptedStyleSheets) return;
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(STATIC_CSS);
+    d.adoptedStyleSheets = [...d.adoptedStyleSheets, sheet];
+    adopted = true;
+  } catch (_) { /* not supported: the theme reports the missing sheet */ }
+}
+
 /** Rebuild the managed stylesheet (only when its text changes) and root classes. */
 export function updateStyle() {
   const d = doc();
@@ -182,10 +188,7 @@ export function updateStyle() {
   }
   applyRootClasses(d);
   if (!live) live = createLiveAppearance({ documentObject:d, windowObject:typeof window !== 'undefined' ? window : null, read:configRead });
-  live.start();
-  live.apply();
-  if (!lens) lens = createGlassLens({ documentObject:d, windowObject:typeof window !== 'undefined' ? window : null, read:configRead });
-  lens.sync();
+  live.sync();
   watchRoot(d);
   watchHead(d);
 }
@@ -197,10 +200,8 @@ function onConfigChange(event) {
 
 /** Test/diagnostic hook: tear down the observer and forget the style element. */
 export function resetThemeForTests() {
-  if (live) live.destroy();
+  if (live) live.stop();
   live = null;
-  if (lens) lens.destroy();
-  lens = null;
   if (rootObserver) rootObserver.disconnect();
   rootObserver = null;
   if (headObserver) headObserver.disconnect();
@@ -227,7 +228,7 @@ export function themeStatus(d = doc()) {
   }
   const root = d && d.documentElement;
   return {
-    live: live ? { ...live.status(), ...(lens ? lens.status() : {}) } : null,
+    live: live ? live.status() : null,
     stylePresent: present,
     cssLength,
     restorations: styleRestorations,
