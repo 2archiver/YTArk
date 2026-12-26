@@ -104,7 +104,7 @@ jobs:
           # The script tag is published only by a later, separate release step.
           # Until then this URL does not resolve, and the candidate's bundled
           # userscript is the one that was built and tested here.
-          script_url="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${SCRIPT_TAG}/userScript.js?v="
+          script_url="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${SCRIPT_TAG}/userScript.js#v="
           echo "SCRIPT_URL=$script_url" >> "$GITHUB_ENV"
           echo "Candidate APK script URL: $script_url"
 

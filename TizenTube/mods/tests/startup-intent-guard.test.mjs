@@ -82,3 +82,17 @@ describe('startup navigation user-intent guard', () => {
     assert.equal(h.removed.length, 4, 'disposal after cancellation is idempotent');
   });
 });
+
+test("choosing a profile in Who's watching does not cancel the startup destination; the next key does", () => {
+  const listeners = {}; let picker = true; let cancelled = 0;
+  installStartupIntentGuard({
+    documentObject: { addEventListener: (type, fn) => { listeners[type] = fn; }, removeEventListener: type => { delete listeners[type]; } },
+    cancelNavigation: () => { cancelled += 1; }, ignore: () => picker,
+  });
+  listeners.keydown(input('keydown', 40)); listeners.keydown(input('keydown', 13));
+  assert.equal(cancelled, 0);
+  picker = false;
+  listeners.keydown(input('keydown', 40));
+  assert.equal(cancelled, 1);
+  assert.deepEqual(Object.keys(listeners), []);
+});

@@ -13,6 +13,7 @@ import { configRead, configWrite, configWriteMany, LEGACY_VERSION_MARKER } from 
 import { isNewerVersion, numericVersionKey } from './updateState.js';
 import { installedPackageVersion, onVersionResolved, VERSION_SOURCES } from './appVersion.js';
 import { YTARK_CHANGELOG } from '../assets/changelog.generated.js';
+import { pickerIsOpen } from './homeFeedGuard.js';
 
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-(?:ytark|personal)\.[1-9]\d*)?$/;
 const TOAST_DELAY_MS = 8000;
@@ -122,6 +123,11 @@ function scheduleAnnouncement(announce) {
   if (toastTimer !== null) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastTimer = null;
+    if (typeof document !== 'undefined' && pickerIsOpen(document)) {
+      // Shown over Who's watching it would be gone before anyone chose a profile.
+      scheduleAnnouncement(announce);
+      return;
+    }
     if (!isWatching()) {
       announce();
       return;

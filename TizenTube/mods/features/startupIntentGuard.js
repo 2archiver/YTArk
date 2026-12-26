@@ -34,9 +34,10 @@ function keyCode(event) {
  * Observes deliberate input only while startup navigation is pending. The
  * guard cancels a late automatic route but never prevents, stops, or retargets
  * the user's event. It is one-shot and removes all of its listeners on the
- * first relevant action or explicit disposal.
+ * first relevant action or explicit disposal. Input that `ignore` claims, such
+ * as choosing a profile, says nothing about where the viewer wants to go.
  */
-export function installStartupIntentGuard({ documentObject, cancelNavigation } = {}) {
+export function installStartupIntentGuard({ documentObject, cancelNavigation, ignore = () => false } = {}) {
   if (!documentObject || typeof documentObject.addEventListener !== 'function'
       || typeof cancelNavigation !== 'function') {
     return { dispose() {}, get active() { return false; } };
@@ -50,6 +51,7 @@ export function installStartupIntentGuard({ documentObject, cancelNavigation } =
   };
   const finish = () => {
     if (!active) return false;
+    try { if (ignore() === true) return false; } catch (_) { /* judged as real input */ }
     active = false;
     remove();
     try { cancelNavigation(); } catch (_) { /* cancellation must not affect input */ }

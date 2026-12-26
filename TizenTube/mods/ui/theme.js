@@ -17,21 +17,29 @@
  */
 
 import { createLiveAppearance } from './liveAppearance.js';
+import { createInlineAppearance } from './inlineAppearance.js';
 import { configRead, configChangeEmitter } from '../config.js';
 import { ROOT_CLASSES, buildAppearanceCss } from './appearanceStyles.js';
 
 const STYLE_ATTRIBUTE = 'data-ytark-managed-theme';
 const STYLE_SELECTOR = `style[${STYLE_ATTRIBUTE}="true"]`;
 const WATCHED_KEYS = ['removePlayerScrim', 'hidePlayerWatermark', 'oledBlack', 'liquidGlass'];
-const STATIC_CSS = buildAppearanceCss();
+const PROBE = '--ytark-sheet';
+const STATIC_CSS = `html { ${PROBE}: 1; }\n${buildAppearanceCss()}`;
 
 let live = null;
+let inline = null;
 let managedStyle = null;
 let rootObserver = null;
 let headObserver = null;
 let styleRestorations = 0;
 let lastWrittenCss = null;
-let adopted = false;
+let adoptedSheet = null;
+let borrowedStyle = null;
+let watchedHead = null;
+let checkTimer = null;
+/** How the look reaches the page: 'style', 'adopted', 'page-style', or 'inline' when no stylesheet is accepted. */
+let delivery = 'style';
 
 /** Cap on re-creating the managed stylesheet if the frontend keeps removing it. */
 export const MAX_STYLE_RESTORATIONS = 5;
@@ -133,12 +141,16 @@ function watchRoot(d) {
  * cap the observer stops and the theme reports honestly instead of scanning.
  */
 function watchHead(d) {
-  if (headObserver || typeof MutationObserver === 'undefined' || !d || !d.head) return;
+  if (typeof MutationObserver === 'undefined' || !d || !d.head) return;
+  if (headObserver && watchedHead === d.head) return;
+  // A reloaded page can bring a new <head>; the old one says nothing any more.
+  if (headObserver) headObserver.disconnect();
+  watchedHead = d.head;
   headObserver = new MutationObserver(() => {
     if (styleRestorations >= MAX_STYLE_RESTORATIONS) {
       if (headObserver) headObserver.disconnect();
       headObserver = null;
-      adoptSheet(d);
+      deliver(d);
       return;
     }
     let present = false;
@@ -161,17 +173,75 @@ function watchHead(d) {
 }
 
 /**
- * Last resort when the frontend keeps emptying <head>: attach the same rules to
- * the document itself, where there is no node to remove.
+ * Do the rules really apply? Asked of the page, not assumed: a <style> element
+ * can sit in the document with all its text and still be ignored, because the
+ * page's security policy only accepts styles it has signed.
+ * null when this engine cannot say.
  */
-function adoptSheet(d) {
-  if (adopted || typeof CSSStyleSheet !== 'function' || !d.adoptedStyleSheets) return;
+export function rulesApply(d = doc()) {
+  const view = d && (d.defaultView || (typeof window !== 'undefined' ? window : null));
   try {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(STATIC_CSS);
-    d.adoptedStyleSheets = [...d.adoptedStyleSheets, sheet];
-    adopted = true;
-  } catch (_) { /* not supported: the theme reports the missing sheet */ }
+    if (!view?.CSS?.supports?.(PROBE, '1')) return null;
+    return view.getComputedStyle(d.documentElement).getPropertyValue(PROBE).trim() === '1';
+  } catch (_) { return null; }
+}
+
+/** Attached to the document itself: no element to block or to remove. */
+function adoptSheet(d) {
+  if (typeof CSSStyleSheet !== 'function' || !d.adoptedStyleSheets) return false;
+  try {
+    if (!adoptedSheet) {
+      adoptedSheet = new CSSStyleSheet();
+      adoptedSheet.replaceSync(STATIC_CSS);
+    }
+    const attached = Array.from(d.adoptedStyleSheets);
+    if (!attached.includes(adoptedSheet)) d.adoptedStyleSheets = [...attached, adoptedSheet];
+    return true;
+  } catch (_) { return false; }
+}
+
+/** The way ui/ui.js and upstream TizenTube add their CSS: to a style the page already trusts. */
+function borrowPageStyle(d) {
+  try {
+    const own = Array.from(d.querySelectorAll('style[nonce]')).find(node => node !== managedStyle);
+    if (!own || own === borrowedStyle) return false;
+    own.textContent += `\n${STATIC_CSS}`;
+    borrowedStyle = own;
+    return true;
+  } catch (_) { return false; }
+}
+
+/**
+ * Up to 4.7 every themed element was also painted by script, so the themes
+ * showed even where the stylesheet did not apply. 5.0 left all painting to the
+ * stylesheet and never checked that the page used it. Now each way of adding
+ * it is checked, and the next one is tried until the rules apply.
+ */
+function deliver(d) {
+  if (rulesApply(d) !== false) return delivery;
+  if (adoptSheet(d) && rulesApply(d) !== false) delivery = 'adopted';
+  else if (borrowPageStyle(d) && rulesApply(d) !== false) delivery = 'page-style';
+  else delivery = 'inline';
+  return delivery;
+}
+
+/** Only when no stylesheet is accepted: paint the surfaces themselves, as 4.7 did. */
+function paintInline(on) {
+  if (on && delivery === 'inline') {
+    if (!inline) inline = createInlineAppearance({ documentObject:doc(), read:configRead });
+    inline.paint();
+  } else if (inline) inline.clear();
+}
+
+/** YouTube TV can rebuild the document when a page loads: look again shortly after. */
+function checkSoon() {
+  if (checkTimer !== null) return;
+  checkTimer = setTimeout(() => {
+    checkTimer = null;
+    const d = doc();
+    if (!d || !d.documentElement) return;
+    if (rulesApply(d) === false || watchedHead !== d.head) updateStyle();
+  }, 600);
 }
 
 /** Rebuild the managed stylesheet (only when its text changes) and root classes. */
@@ -187,7 +257,8 @@ export function updateStyle() {
     }
   }
   applyRootClasses(d);
-  if (!live) live = createLiveAppearance({ documentObject:d, windowObject:typeof window !== 'undefined' ? window : null, read:configRead });
+  deliver(d);
+  if (!live) live = createLiveAppearance({ documentObject:d, windowObject:typeof window !== 'undefined' ? window : null, read:configRead, onLabelled:paintInline });
   live.sync();
   watchRoot(d);
   watchHead(d);
@@ -202,6 +273,7 @@ function onConfigChange(event) {
 export function resetThemeForTests() {
   if (live) live.stop();
   live = null;
+  inline = null;
   if (rootObserver) rootObserver.disconnect();
   rootObserver = null;
   if (headObserver) headObserver.disconnect();
@@ -209,6 +281,11 @@ export function resetThemeForTests() {
   styleRestorations = 0;
   managedStyle = null;
   lastWrittenCss = null;
+  watchedHead = null;
+  borrowedStyle = null;
+  if (checkTimer !== null) clearTimeout(checkTimer);
+  checkTimer = null;
+  delivery = 'style';
 }
 
 /**
@@ -230,6 +307,8 @@ export function themeStatus(d = doc()) {
   return {
     live: live ? live.status() : null,
     stylePresent: present,
+    applied: rulesApply(d),
+    delivery,
     cssLength,
     restorations: styleRestorations,
     rootClasses: root ? Object.keys(desiredRootClasses()).filter(name => hasClass(root, name)) : [],
@@ -244,6 +323,7 @@ if (typeof window !== 'undefined' && !window[installedFlag]) {
     /* frozen window objects are not expected; continue without the guard */
   }
   configChangeEmitter.addEventListener('configChange', onConfigChange);
+  if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', checkSoon);
   // Early application: <html> exists before the frontend renders, so the
   // theme is in place before the first YouTube TV surface paints.
   if (typeof document !== 'undefined') updateStyle();

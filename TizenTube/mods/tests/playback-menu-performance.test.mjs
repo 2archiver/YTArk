@@ -49,3 +49,22 @@ test('player constructor AST is parsed once across repeated control construction
   for(let i=0;i<100;i++)new window._yttv.Original();
   assert.equal(parses,1);
 });
+
+test('waiting for the player controls to load searches each app function once', () => {
+  let reads=0; const polls=[];
+  const plain=index=>{const fn=function(){};fn.toString=()=>{reads++;return `function(){return ${index}}`;};return fn;};
+  const _yttv={}; for(let i=0;i<500;i++)_yttv[`f${i}`]=plain(i);
+  const source=readFileSync(new URL('../ui/customUI.js',import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'');
+  const run=patching=>{polls.length=0;vm.runInNewContext(source,{window:{_yttv},document:{readyState:'complete',querySelector:()=>({})},console,
+    setTimeout:fn=>polls.push(fn),extractAssignedFunctions,configRead:key=>key==='enablePatchingVideoPlayer'&&patching,ButtonRenderer:()=>({}),t:x=>x});};
+  run(true);
+  for(let i=0;i<20;i++)polls.shift()();
+  assert.equal(reads,500,'not 500 again on every poll');
+  assert.equal(polls.length,1,'still waiting');
+  function Controls(){this.settings=function(){return [{type:'TRANSPORT_CONTROLS_BUTTON_TYPE_PLAYBACK_SETTINGS'},{type:'TRANSPORT_CONTROLS_BUTTON_TYPE_FEATURED_ACTION'}];};}
+  _yttv.late=Controls; polls.shift()();
+  assert.notEqual(_yttv.late,Controls,'a class that loads later is still found');
+  assert.equal(polls.length,0);
+  run(false);
+  assert.equal(polls.length,0,'with player patching off nothing is searched at all');
+});

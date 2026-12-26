@@ -207,7 +207,7 @@ jobs:
             --base base/cobalt-arm.apk --architecture armv7 \
             --out work/ci-unsigned.apk --updater-dex "$RUNNER_TEMP/ytark-updater/classes.dex" \
             --app-name "$APP_NAME" --app-id "$APP_ID" \
-            --script-url "https://cdn.jsdelivr.net/gh/2archiver/YTArk@${SCRIPT_TAG}/userScript.js?v=" \
+            --script-url "https://cdn.jsdelivr.net/gh/2archiver/YTArk@${SCRIPT_TAG}/userScript.js#v=" \
             --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
             --apktool "java -jar $RUNNER_TEMP/apktool.jar" \
             --zipalign "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" 2>&1 | tee "$RUNNER_TEMP/repack.log"

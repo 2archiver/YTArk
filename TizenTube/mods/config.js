@@ -51,9 +51,13 @@ import { isSafeStartupDestination } from './features/startupDestination.js';
 //   13           YTArk 5.0: Liquid Glass is one switch. The four tuning settings
 //                (clarity, focus lens, player bar, blur) are discarded; whether
 //                Liquid Glass itself is on or off is kept.
+//   14           YTArk 5.1: the on-screen clock and its four settings are gone.
+//                Faster startup becomes the normal start: it is switched on once
+//                (a stored false was the old default, not a choice one can tell
+//                apart), and switching it off again holds.
 
 const CONFIG_KEY = 'ytaf-configuration';
-export const CONFIG_SCHEMA_VERSION = 13;
+export const CONFIG_SCHEMA_VERSION = 14;
 
 /**
  * Preferences that no longer exist, with the schema that retired them.
@@ -98,6 +102,9 @@ export const CONFIG_SCHEMA_VERSION = 13;
  *   liquidGlassClarity / liquidGlassMotion / liquidGlassPlayerDock /
  *   liquidGlassBlur       the 4.6 Liquid Glass tuning settings; `liquidGlass`
  *                         is the one switch left and keeps its value
+ *   enableClock, isClock12HourFormat, clockShowSeconds,
+ *   clockHideWhenVideoPlaying
+ *                         the on-screen clock, removed in 5.1
  */
 export const RETIRED_KEYS = Object.freeze([
   'userAgentProfile',
@@ -122,6 +129,10 @@ export const RETIRED_KEYS = Object.freeze([
   'liquidGlassMotion',
   'liquidGlassPlayerDock',
   'liquidGlassBlur',
+  'enableClock',
+  'isClock12HourFormat',
+  'clockShowSeconds',
+  'clockHideWhenVideoPlaying',
 ]);
 /** Presence of YouTube TV's own storage means the app has run before. Only the
  * existence of the key is checked; its contents are never read. */
@@ -210,7 +221,7 @@ const defaultConfig = {
   enableUpdater: true,
   // Optional mod-readiness polling acceleration. Essential readiness, session
   // restoration and the engine/system splash are unchanged. Off by default.
-  fasterStartup: false,
+  fasterStartup: true,
   // Browser-side startup/playback measurements. Default-off on fresh installs
   // and missing-key-only on upgrades; native updater diagnostics are separate.
   recordBrowserDiagnostics: false,
@@ -219,10 +230,6 @@ const defaultConfig = {
   autoFrameRate: false,
   autoFrameRatePauseVideoFor: 0,
   sortSubscriptionsByAlphabet: false,
-  enableClock: false,
-  isClock12HourFormat: false,
-  clockShowSeconds: false,
-  clockHideWhenVideoPlaying: false,
   enableShrinkingThumbnails: false,
   hideRelatedVideosPlayer: false,
 
@@ -413,6 +420,7 @@ export function migrateConfig(stored, env = {}) {
       // false still maps to the standard layout.
       config.enableShrinkingThumbnails = config.disableEnlargingThumbnails === true;
     }
+    if (schema < 14) config.fasterStartup = true;
     if (schema < 11 && Array.isArray(config.disabledSidebarContents)) {
       // Old non-browse entries all wrote 'search'; intent cannot be recovered.
       config.disabledSidebarContents = config.disabledSidebarContents.filter(id => id !== 'search');

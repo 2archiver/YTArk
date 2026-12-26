@@ -2,10 +2,10 @@
 import '../spatial-navigation-polyfill.js';
 import { startReadiness } from '../features/startupReadiness.js';
 import { createStartupStages, createSharedDiscovery, startDeferredStage } from '../features/startupPipeline.js';
-import { browserDiagnostics, remoteKeyCategory } from '../features/browserDiagnostics.js';
+import { browserDiagnostics, recordScriptArrival, remoteKeyCategory } from '../features/browserDiagnostics.js';
 import { createStartupNavigation } from '../features/startupNavigation.js';
 import { installStartupIntentGuard } from '../features/startupIntentGuard.js';
-import { createHomeFeedGuard, onHomeRoute } from '../features/homeFeedGuard.js';
+import { createHomeFeedGuard, onHomeRoute, pickerIsOpen } from '../features/homeFeedGuard.js';
 import { createSettingsInputOwner } from './settingsInputOwnership.js';
 import { createStartupGuideRefresh } from '../features/startupGuideRefresh.js';
 import css from './ui.css';
@@ -24,6 +24,7 @@ import { t } from 'i18next';
 // This mark is exactly where ui.js begins evaluating, after its static imports;
 // it is not a process-start or Android-launch timestamp. Recording is opt-in.
 browserDiagnostics.record('ui-module-evaluated', 'observed', 'proxy');
+recordScriptArrival();
 
 /** True when the app exposes a command resolver instance to patch and call. */
 function hasCommandResolver() {
@@ -87,6 +88,7 @@ const startupNavigation = createStartupNavigation({
   resolveCommand,
   hasResolver: hasCommandResolver,
   isHomeRoute: () => onHomeRoute(),
+  blocked: () => pickerIsOpen(document),
   mark: (event, outcome) => {
     if (event === 'startup-navigation-dispatched') browserDiagnostics.recordNavigation(outcome);
     else if (event === 'startup-navigation-skipped') diagnosticMark(event, outcome);
@@ -98,6 +100,7 @@ const startupNavigation = createStartupNavigation({
 const startupIntentGuard = installStartupIntentGuard({
   documentObject: typeof document !== 'undefined' ? document : null,
   cancelNavigation: () => startupNavigation.cancelForUserInput(),
+  ignore: () => pickerIsOpen(document),
 });
 // The Home feed drawn before this script loaded never went through the response
 // hook (ads, Shorts, thumbnails...). The guard reloads it once if that happened.
@@ -187,6 +190,16 @@ const finishDeferredRefresh = (reason) => {
   }
 };
 
+/** Who's watching may stay up for a while before someone picks up the remote. */
+const PICKER_WAIT_MS = 10 * 60_000;
+const finishStartupNavigation = () => {
+  startupIntentGuard.dispose();
+  if (startupNavigation.done) return;
+  startupNavigation.timeOut();
+  diagnosticMark('startup-navigation-failed', 'failed');
+  console.warn('[YTArk] Startup navigation was unavailable within the bounded readiness window.');
+};
+
 startReadiness({
   enabled: fasterStartup,
   storage: startupStorage,
@@ -212,13 +225,18 @@ startReadiness({
     }
   },
   onGiveUp: () => {
-    startupIntentGuard.dispose();
     if (optionalRefresh !== null) { optionalRefresh.stop(); optionalRefresh = null; }
-    if (!startupNavigation.done) {
-      startupNavigation.timeOut();
-      diagnosticMark('startup-navigation-failed', 'failed');
-      console.warn('[YTArk] Startup navigation was unavailable within the bounded readiness window.');
-    }
+    if (!startupNavigation.done && resolverObserved && pickerIsOpen(document)) {
+      // Nobody has chosen a profile yet. The page picked under "Launch to"
+      // opens after the choice instead of being dropped.
+      startDeferredStage({
+        run: () => startupNavigation.tryRun(),
+        deadlineMs: PICKER_WAIT_MS,
+        delayMs: 1000,
+        initialDelayMs: 1000,
+        onDone: finishStartupNavigation,
+      });
+    } else finishStartupNavigation();
     if (!startupGuideRefresh.done) startupGuideRefresh.timeOut();
     diagnosticMark('startup-readiness-timeout', 'timeout');
   },

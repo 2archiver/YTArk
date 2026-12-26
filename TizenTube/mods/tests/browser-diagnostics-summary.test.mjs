@@ -219,3 +219,23 @@ test('interactive readiness differs from controls mounting and comparisons match
   assert.match(insufficient, /3 normal \/ 2 Faster/);
   assert.doesNotMatch(insufficient, /median|p95/);
 });
+
+test('tells what passed before YTArk could run, and whether the script was downloaded', async () => {
+  const { recordScriptArrival } = await import('../features/browserDiagnostics.js');
+  const events = [];
+  const recorder = { active: true, record: (event, outcome, quality, valueMs) => events.push({ event, outcome, quality, valueMs, relativeMs: 0 }) };
+  const perf = entry => ({ now: () => 4321, getEntriesByType: () => [{ name: 'https://example.invalid/other.js', duration: 1 }, entry] });
+  const summary = entry => {
+    events.length = 0;
+    recordScriptArrival(recorder, perf({ name: 'https://example.invalid/r@s55/userScript.js#v=0001', ...entry }));
+    const launch = sample('launch', { mode: 'faster', durationMs: 50, fasterStartup: true });
+    launch.events.push(...events);
+    return summarizeStartupSessions({ sessions: [launch], recordingEnabled: true });
+  };
+  assert.match(summary({ duration: 812.3, transferSize: 90_000, decodedBodySize: 400_000 }), /Before YTArk could run: 4321\.0 ms of YouTube's page loading, including 812\.3 ms for YTArk's script, downloaded\./);
+  assert.match(summary({ duration: 12, transferSize: 0, decodedBodySize: 400_000 }), /12\.0 ms for YTArk's script, from the TV's saved copy\./);
+  assert.match(summary({ duration: 12, transferSize: 0, decodedBodySize: 0 }), /12\.0 ms for YTArk's script\./);
+  recorder.active = null; events.length = 0;
+  recordScriptArrival(recorder, perf({ name: 'x/userScript.js', duration: 1 }));
+  assert.equal(events.length, 0, 'nothing is read while recording is off');
+});

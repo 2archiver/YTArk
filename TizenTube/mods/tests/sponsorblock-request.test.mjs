@@ -391,3 +391,46 @@ describe('scheduleSkip safety', () => {
     handler.destroy();
   });
 });
+
+describe('SponsorBlock during playback', () => {
+  const player = () => {
+    const handler = new SponsorBlockHandler(VIDEO); let measured = 0; const written = [];
+    let top = 868;
+    const slider = { getBoundingClientRect: () => { measured += 1; return { top }; } };
+    const original = doc.querySelector;
+    doc.querySelector = selector => (selector === 'div[idomkey="slider"]' ? slider : null);
+    handler.segmentsoverlay = { isConnected: true, style: { setProperty: (name, value) => written.push([name, value]) } };
+    handler.overlayShown = true; handler.overlayTop = null;
+    return { handler, written, get measured() { return measured; }, move: value => { top = value; }, restore: () => { doc.querySelector = original; } };
+  };
+
+  it('measures the progress bar only while it is on screen and moves the segments only when it moved', () => {
+    const p = player();
+    try {
+      for (let i = 0; i < 10; i += 1) p.handler.alignOverlay();
+      assert.deepEqual(p.written, [['top', '868px']]);
+      p.move(700); p.handler.alignOverlay();
+      assert.deepEqual(p.written.at(-1), ['top', '700px']);
+      const before = p.measured;
+      p.handler.overlayShown = false;
+      for (let i = 0; i < 100; i += 1) p.handler.alignOverlay();
+      assert.equal(p.measured, before, 'a hidden bar costs no layout');
+    } finally { p.restore(); }
+  });
+
+  it('writes nothing to the log on a timeupdate', () => {
+    const { info } = console; const lines = []; console.info = (...args) => lines.push(args);
+    try {
+      const handler = new SponsorBlockHandler(VIDEO); lines.length = 0;
+      handler.active = true; handler.segments = [{ UUID: 'a', category: 'sponsor', segment: [50, 60] }];
+      handler.skippableCategories = ['sponsor']; handler.manualSkippableCategories = [];
+      handler.video = { paused: false, currentTime: 1, duration: 100 };
+      for (let i = 0; i < 20; i += 1) handler.scheduleSkip();
+      assert.ok(handler.nextSkipTimeout, 'the skip is still scheduled');
+      handler.video.currentTime = 70; handler.scheduleSkip();
+      assert.equal(handler.nextSkipTimeout, null);
+      handler.video.paused = true; handler.scheduleSkip();
+      assert.deepEqual(lines, []);
+    } finally { console.info = info; }
+  });
+});

@@ -181,16 +181,6 @@
                         "searchResults": "Axtarış nəticələri"
                     },
                     "sortSubscriptionsByAlphabet": "Abunəlikləri əlifba sırası ilə düz",
-                    "clock": {
-                        "title": "Saat",
-                        "subtitle": "Ekranda saatı göstər",
-                        "options": {
-                            "enableClock": "Saatı aktivləşdir",
-                            "isClock12HourFormat": "Saatı 12 saatlıq formatda göstər",
-                            "clockShowSeconds": "Saatda saniyələri göstər",
-                            "clockHideWhenVideoPlaying": "Video oxudularkən saatı gizlət"
-                        }
-                    },
                     "enableShrinkingThumbnails": "Kiçildilmiş miniatürləri aktivləşdir"
                 }
             },

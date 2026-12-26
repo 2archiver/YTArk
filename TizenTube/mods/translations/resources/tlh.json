@@ -145,16 +145,6 @@
                         "subtitle": "tagh Page yInuqlI'"
                     },
                     "sortSubscriptionsByAlphabet": "pIqaD nI'ghachmo' lIghghachmey chu",
-                    "clock": {
-                        "title": "pI' rIn",
-                        "subtitle": "pI' rIn yIcha'",
-                        "options": {
-                            "enableClock": "pI' rIn yIchu'",
-                            "isClock12HourFormat": "12-Hour pI' rIn yIlo'",
-                            "clockShowSeconds": "Seconds pI' rIn yIcha'",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
-                        }
-                    },
                     "categories": {
                         "search": "Search",
                         "home": "Home",

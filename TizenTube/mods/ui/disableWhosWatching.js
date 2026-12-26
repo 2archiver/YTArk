@@ -1,4 +1,7 @@
 import { configChangeEmitter, configRead } from '../config.js';
+import { createWhosWatchingReturn } from '../features/whosWatchingReturn.js';
+import { askAfterSkippedLaunch, firstPageOfRun, keepPickerDue } from '../features/whosWatchingLaunch.js';
+import { browserDiagnostics } from '../features/browserDiagnostics.js';
 
 const GUEST_ACTION = 'startup-screen-account-selector-with-guest';
 const SIGNED_OUT_ACTION = 'startup-screen-signed-out-welcome-back';
@@ -172,7 +175,17 @@ function syncAutomaticProfilePicker(enabled, storage = browserStorage()) {
     }
 }
 
+/** When YouTube last showed each prompt, as far as it says so. */
+function promptStamps(storage) {
+    const actions = storage ? readJson(storage, RECURRING_ACTIONS_KEY)?.data?.data : null;
+    if (!isRecord(actions)) return [];
+    return LEGACY_SCHEDULED_ACTIONS.map(name => actions[name]?.lastFired)
+        .filter(value => isSafeTimestamp(value) && Number(value) !== SUPPRESSED_LAST_FIRED);
+}
+
 const storage = browserStorage();
+// Read before anything below changes them.
+const stampsAtLaunch = promptStamps(storage);
 migrateLegacyAccountActions(storage);
 configChangeEmitter.addEventListener('configChange', (event) => {
     if (event.detail?.key === 'showAutomaticProfilePicker') {
@@ -182,8 +195,9 @@ configChangeEmitter.addEventListener('configChange', (event) => {
 syncAutomaticProfilePicker(configRead('showAutomaticProfilePicker') === true, storage);
 
 // YouTube records lastFired = now when the picker shows (or is skipped) and may
-// persist that after YTArk's startup write. Re-mark it due when the app is
-// hidden or closed so the next cold start still shows "Who's watching".
+// persist that after YTArk's startup write. Re-mark it due shortly after, and
+// when the app is hidden or closed, so the next cold start still shows
+// "Who's watching", however this run ends (features/whosWatchingLaunch.js).
 function rearmForNextLaunch() {
     if (configRead('showAutomaticProfilePicker') === true) syncAutomaticProfilePicker(true, storage);
 }
@@ -194,4 +208,31 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') rearmForNextLaunch();
     });
+}
+
+// A return to an app that stayed open: ask again after a minute away, but never
+// over a video. One instance per page, even if the script is evaluated twice.
+if (typeof window !== 'undefined' && typeof document !== 'undefined'
+    && typeof document.addEventListener === 'function' && !window.__ytarkWhosWatchingReturn) {
+    window.__ytarkWhosWatchingReturn = createWhosWatchingReturn({
+        documentObject: document,
+        windowObject: window,
+        enabled: () => configRead('showAutomaticProfilePicker') === true,
+        prepare: rearmForNextLaunch,
+        mark: outcome => browserDiagnostics.record('whos-watching-return', outcome, 'observed'),
+    });
+    window.__ytarkWhosWatchingReturn.start();
+    keepPickerDue({ windowObject: window, rearm: rearmForNextLaunch });
+    const first = firstPageOfRun(window);
+    if (configRead('showAutomaticProfilePicker') === true) {
+        askAfterSkippedLaunch({
+            first,
+            stamps: stampsAtLaunch,
+            pageStart: typeof performance !== 'undefined' ? performance.timeOrigin : NaN,
+            documentObject: document,
+            windowObject: window,
+            prepare: rearmForNextLaunch,
+            mark: outcome => browserDiagnostics.record('whos-watching-launch', outcome, 'observed'),
+        });
+    }
 }

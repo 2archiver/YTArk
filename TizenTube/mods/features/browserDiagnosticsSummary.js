@@ -21,6 +21,8 @@ function safeSession(session) {
     quality: ['observed', 'proxy', 'degraded', 'unsupported'].includes(event.quality) ? event.quality : 'unavailable',
     relativeMs: Number.isFinite(event.relativeMs) && event.relativeMs >= 0
       && event.relativeMs <= MAX_INTERVAL_MS ? event.relativeMs : null,
+    valueMs: Number.isFinite(event.valueMs) && event.valueMs >= 0
+      && event.valueMs <= MAX_INTERVAL_MS ? event.valueMs : null,
   }));
   return {
     capture: session.capture === 'launch' ? 'launch' : 'partial',
@@ -207,6 +209,13 @@ export function summarizeStartupSessions({
     ? `Interactive readiness: ${interactive.durationMs.toFixed(1)} ms (includes resolver and startup navigation).`
     : 'Interactive readiness: unavailable.');
   if (latest) {
+    const before = latest.events.find(event => event.event === 'startup-page-to-script' && event.valueMs !== null);
+    const script = latest.events.find(event => event.event === 'startup-script-load' && event.valueMs !== null);
+    if (before) {
+      const source = { downloaded: ', downloaded', 'saved-copy': ", from the TV's saved copy" }[script?.outcome] || '';
+      lines.push(`Before YTArk could run: ${before.valueMs.toFixed(1)} ms of YouTube's page loading${script
+        ? `, including ${script.valueMs.toFixed(1)} ms for YTArk's script${source}` : ''}.`);
+    }
     const count = name => {
       const event = latest.events.find(item => item.event === name);
       return event && /^\d{1,3}$/.test(event.outcome) ? event.outcome : 'unavailable';

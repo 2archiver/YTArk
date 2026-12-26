@@ -170,16 +170,6 @@
                         "searchResults": "Résultats de recherche"
                     },
                     "sortSubscriptionsByAlphabet": "Trier les abonnements par ordre alphabétique",
-                    "clock": {
-                        "title": "Horloge",
-                        "subtitle": "Afficher une horloge à l'écran",
-                        "options": {
-                            "enableClock": "Activer l'horloge",
-                            "isClock12HourFormat": "Utiliser le format 12 heures pour l'horloge",
-                            "clockShowSeconds": "Afficher les secondes sur l'horloge",
-                            "clockHideWhenVideoPlaying": "Masquer l’horloge pendant la lecture de la vidéo"
-                        }
-                    },
                     "sortSidebarContents": {
                         "title": "Sort Sidebar Contents",
                         "subtitle": "Reorder sidebar contents to your preference",

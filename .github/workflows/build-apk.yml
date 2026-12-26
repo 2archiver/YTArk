@@ -188,7 +188,7 @@ jobs:
           # The tag is published by the publish job of this same run, after every
           # package check has passed, and never for a failed build.
           test -n "${SCRIPT_TAG:-}"
-          script_url="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${SCRIPT_TAG}/userScript.js?v="
+          script_url="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${SCRIPT_TAG}/userScript.js#v="
           echo "SCRIPT_URL=$script_url" >> "$GITHUB_ENV"
           echo "Candidate APK script URL: $script_url"
 

@@ -314,7 +314,7 @@ function appearanceStatusPanel() {
   const text = [
     `OLED Black: ${configRead('oledBlack') === true ? 'On' : 'Off'}`,
     `Liquid Glass: ${configRead('liquidGlass') === true ? 'On' : 'Off'}`,
-    `Appearance stylesheet: ${!status.stylePresent ? 'missing' : live.sheet === false ? 'present but not applied' : 'present'}`,
+    `Appearance stylesheet: ${status.applied === false ? `not applied${status.delivery === 'inline' ? ', painted directly instead' : ''}` : status.applied ? `applied (${status.delivery})` : status.stylePresent ? 'present' : 'missing'}`,
     `Found on this screen: ${Number(live.panels) || 0} pop-ups, ${Number(live.sidebar) || 0} sidebar, ${Number(live.controls) || 0} buttons`,
     `Main background: ${/^rgba?\([0-9., ]+\)$/.test(live.background || '') ? live.background : 'unavailable'}`,
     `Blur support: ${live.blur ? 'available' : 'tinted fallback'}`,
@@ -510,7 +510,7 @@ export function buildSettingsTree() {
       description: tx('ytark.appearance.description', 'Player look, thumbnails and screen behaviour'),
       icon: 'DARK_THEME',
       menuId: 'ytark-appearance',
-      resetKeys: ['oledBlack', 'liquidGlass', 'hidePlayerWatermark', 'removePlayerScrim', 'enableScreenDimming', 'dimmingTimeout', 'dimmingOpacity', 'enableHideWatchedVideos', 'hideWatchedVideosThreshold', 'hideWatchedVideosPages', 'enableClock', 'isClock12HourFormat', 'clockShowSeconds', 'clockHideWhenVideoPlaying', 'enableShrinkingThumbnails', 'enableHqThumbnails'],
+      resetKeys: ['oledBlack', 'liquidGlass', 'hidePlayerWatermark', 'removePlayerScrim', 'enableScreenDimming', 'dimmingTimeout', 'dimmingOpacity', 'enableHideWatchedVideos', 'hideWatchedVideosThreshold', 'hideWatchedVideosPages', 'enableShrinkingThumbnails', 'enableHqThumbnails'],
       children: [
         { id:'appearance.status', type:'panel', title:'Appearance status', icon:'INFO', panel:appearanceStatusPanel },
         {
@@ -636,21 +636,6 @@ export function buildSettingsTree() {
                     ['subscriptions', 'subscriptions'], ['library', 'library'], ['more', 'more'],
                   ].map(([value, key]) => ({ id: `ui.hideWatched.pages.${value}`, title: t(`settings.options.uiSettings.options.categories.${key}`), value })),
                 },
-              ],
-            },
-            {
-              id: 'ui.clock',
-              type: 'menu',
-              title: t('settings.options.uiSettings.options.clock.title'),
-              description: t('settings.options.uiSettings.options.clock.subtitle'),
-              icon: 'TIMER',
-              menuId: 'tt-clock-settings',
-              header: { title: t('settings.options.uiSettings.options.clock.title'), subtitle: t('settings.options.uiSettings.options.clock.subtitle') },
-              children: [
-                { id: 'ui.clock.enable', type: 'toggle', title: t('settings.options.uiSettings.options.clock.options.enableClock'), icon: 'TIMER', key: 'enableClock' },
-                { id: 'ui.clock.twelveHour', type: 'toggle', title: t('settings.options.uiSettings.options.clock.options.isClock12HourFormat'), icon: 'TIMER', key: 'isClock12HourFormat', dependsOn: { key: 'enableClock', title: t('settings.options.uiSettings.options.clock.options.enableClock') } },
-                { id: 'ui.clock.seconds', type: 'toggle', title: t('settings.options.uiSettings.options.clock.options.clockShowSeconds'), icon: 'TIMER', key: 'clockShowSeconds', dependsOn: { key: 'enableClock', title: t('settings.options.uiSettings.options.clock.options.enableClock') } },
-                { id: 'ui.clock.hideInPlayer', type: 'toggle', title: t('settings.options.uiSettings.options.clock.options.clockHideWhenVideoPlaying'), icon: 'EYE_OFF', key: 'clockHideWhenVideoPlaying', dependsOn: { key: 'enableClock', title: t('settings.options.uiSettings.options.clock.options.enableClock') } },
               ],
             },
             {
@@ -838,7 +823,7 @@ export function buildSettingsTree() {
             id: 'nav.profilePicker',
             type: 'toggle',
             title: tx('ytark.navigation.profilePicker.title', "Who's watching"),
-            description: tx('ytark.navigation.profilePicker.description', 'Show the automatic profile picker.'),
+            description: tx('ytark.navigation.profilePicker.description', "Asks who's watching when YTArk opens, and again when you come back after a minute away. A video you left open stays open."),
             icon: 'ACCOUNT_CIRCLE',
             key: 'showAutomaticProfilePicker',
           },
@@ -848,7 +833,7 @@ export function buildSettingsTree() {
             type: 'toggle',
             key: 'fasterStartup',
             title: 'Faster startup',
-            description: 'Applies on the next app start. Checks readiness immediately, defers optional guide work and backs off on slow launches. Startup timings are available in Diagnostics.',
+            description: 'On by default. Applies on the next app start. Checks readiness immediately, defers optional guide work and backs off on slow launches. Startup timings are available in Diagnostics.',
             icon: 'SPEED',
           },
     ],

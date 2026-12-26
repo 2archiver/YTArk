@@ -1,6 +1,7 @@
 // Picture in Picture support for YTArk
 
 import resolveCommand from "../resolveCommand.js";
+import { watchMediaTree } from "../utils/mediaWatch.js";
 
 window.isPipPlaying = false;
 let PlayerService = null;
@@ -120,7 +121,7 @@ const originalClasses = {
     }
 }
 
-const observerPipEnter = new MutationObserver(() => {
+const addPipButton = () => {
     if (!window.isPipPlaying) return;
     const searchBar = document.querySelector('ytlr-search-bar');
     if (searchBar) {
@@ -201,9 +202,10 @@ const observerPipEnter = new MutationObserver(() => {
             }
         }
     }
-});
+};
 
-observerPipEnter.observe(document.body, { childList: true, subtree: true });
+// Shares the page watcher the speed, queue and quality features already use.
+watchMediaTree(document, addPipButton);
 
 export {
     enablePip,

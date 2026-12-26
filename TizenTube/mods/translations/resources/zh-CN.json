@@ -181,16 +181,6 @@
                         "searchResults": "搜索结果"
                     },
                     "sortSubscriptionsByAlphabet": "按字母顺序排列订阅",
-                    "clock": {
-                        "title": "时钟",
-                        "subtitle": "在屏幕上显示时钟",
-                        "options": {
-                            "enableClock": "启用时钟",
-                            "isClock12HourFormat": "使用 12 小时制",
-                            "clockShowSeconds": "显示秒数",
-                            "clockHideWhenVideoPlaying": "播放视频时隐藏时钟"
-                        }
-                    },
                     "enableShrinkingThumbnails": "启用缩略图缩小"
                 }
             },

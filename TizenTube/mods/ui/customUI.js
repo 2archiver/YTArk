@@ -5,19 +5,32 @@ import { configRead } from "../config.js";
 import { ButtonRenderer } from "./ytUI.js";
 import { t } from 'i18next';
 
+// Functions whose source was searched already. The player controls can load
+// after the first video, and until then this used to turn every function of
+// YouTube's app into text again, four times a second, while the video started.
+const searchedFunctions = new WeakSet();
+
+function findControlsKey() {
+    for (const key of Object.keys(window._yttv)) {
+        const value = window._yttv[key];
+        if (typeof value !== 'function' || searchedFunctions.has(value)) continue;
+        searchedFunctions.add(value);
+        if (value.toString().includes('TRANSPORT_CONTROLS_BUTTON_TYPE_FEATURED_ACTION')) return key;
+    }
+    return null;
+}
+
 function applyPatches() {
     if (!window._yttv) return setTimeout(applyPatches, 250);
     if (!document.querySelector('video')) return setTimeout(applyPatches, 250);
-    const methods = Object.keys(window._yttv).filter(key => {
-        return typeof window._yttv[key] === 'function' && window._yttv[key].toString().includes('TRANSPORT_CONTROLS_BUTTON_TYPE_FEATURED_ACTION');
-    });
-
-    if (methods.length === 0) {
+    if (!configRead('enablePatchingVideoPlayer')) return;
+    const controlsKey = findControlsKey();
+    if (controlsKey === null) {
         setTimeout(applyPatches, 250);
         return;
     }
 
-    const origMethod = window._yttv[methods[0]];
+    const origMethod = window._yttv[controlsKey];
 
     // Parse the constructor once when installing the patch, never when the
     // frontend builds/rebuilds controls while a video is playing.
@@ -147,10 +160,8 @@ function applyPatches() {
         return inst;
     }
 
-    if (configRead('enablePatchingVideoPlayer')) {
-        YtlrPlayerActionsContainer.prototype = origMethod.prototype;
-        window._yttv[methods[0]] = YtlrPlayerActionsContainer;
-    }
+    YtlrPlayerActionsContainer.prototype = origMethod.prototype;
+    window._yttv[controlsKey] = YtlrPlayerActionsContainer;
 }
 
 

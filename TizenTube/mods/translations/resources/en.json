@@ -181,16 +181,6 @@
             "searchResults": "Search Results"
           },
           "sortSubscriptionsByAlphabet": "Sort Subscriptions Alphabetically",
-          "clock": {
-            "title": "Clock",
-            "subtitle": "Display a clock on the screen",
-            "options": {
-              "enableClock": "Enable Clock",
-              "isClock12HourFormat": "Use 12-Hour Format for Clock",
-              "clockShowSeconds": "Show Seconds on Clock",
-              "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
-            }
-          },
           "enableShrinkingThumbnails": "Enable shrunken thumbnails"
         }
       },

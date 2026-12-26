@@ -128,12 +128,7 @@ class SponsorBlockHandler {
       this.skippableCategories = this.getSkippableCategories();
 
       this.scheduleSkipHandler = () => {
-        const slider = document.querySelector('div[idomkey="slider"]');
-        const sliderRect = slider?.getBoundingClientRect();
-        const isOldUI = !document.querySelector('div[idomkey="Metadata-Section"]');
-        if (isOldUI && sliderRect && this.segmentsoverlay) {
-          this.segmentsoverlay.style.setProperty('top', `${sliderRect.top}px`, 'important');
-        }
+        this.alignOverlay();
         this.scheduleSkip();
       };
       this.durationChangeHandler = () => this.buildOverlay();
@@ -145,6 +140,24 @@ class SponsorBlockHandler {
       // stop ordinary YouTube playback.
       console.warn('[YTArk SponsorBlock] Segment lookup failed; playback continues:', error);
     }
+  }
+
+  /**
+   * Keep the coloured segments on the progress bar (older player layout only).
+   * This runs several times a second during playback and measuring forces a
+   * layout, so it is skipped while the bar is not on screen; the bar's own
+   * observer aligns the segments again the moment it returns.
+   */
+  alignOverlay() {
+    const overlay = this.segmentsoverlay;
+    if (!overlay || !this.overlayShown || overlay.isConnected === false) return;
+    if (document.querySelector('div[idomkey="Metadata-Section"]')) return;
+    const slider = document.querySelector('div[idomkey="slider"]');
+    if (!slider) return;
+    const top = `${slider.getBoundingClientRect().top}px`;
+    if (top === this.overlayTop) return;
+    this.overlayTop = top;
+    overlay.style.setProperty('top', top, 'important');
   }
 
   getSkippableCategories() {
@@ -223,6 +236,8 @@ class SponsorBlockHandler {
     this.overlayBuildAttempts = 0;
 
     this.segmentsoverlay = document.createElement('div');
+    this.overlayShown = true;
+    this.overlayTop = null;
 
     this.segmentsoverlay.classList.add('ytLrProgressBarSlider', 'ytLrProgressBarSliderRectangularProgressBar');
     this.segmentsoverlay.style.setProperty('z-index', '10', 'important');
@@ -267,11 +282,12 @@ class SponsorBlockHandler {
             }
           }
         }
-
-        const progressBar = document.querySelector('ytlr-progress-bar');
-        const isFocusable = !progressBar || progressBar.getAttribute('hybridnavfocusable') !== 'false';
-        this.segmentsoverlay.style.setProperty('display', isFocusable ? 'block' : 'none', 'important');
       });
+      // Once per batch: a redraw of the bar reports dozens of changes at once.
+      const progressBar = document.querySelector('ytlr-progress-bar');
+      this.overlayShown = !progressBar || progressBar.getAttribute('hybridnavfocusable') !== 'false';
+      this.segmentsoverlay.style.setProperty('display', this.overlayShown ? 'block' : 'none', 'important');
+      this.alignOverlay();
     });
 
     this.sliderAttempts = 0;
@@ -282,6 +298,7 @@ class SponsorBlockHandler {
         this.sliderInterval = null;
         this.observer.observe(this.slider, { childList: true, subtree: true });
         this.slider.appendChild(this.segmentsoverlay);
+        this.alignOverlay();
       } else if (++this.sliderAttempts >= 20 || !this.active) {
         clearInterval(this.sliderInterval);
         this.sliderInterval = null;
@@ -301,10 +318,8 @@ class SponsorBlockHandler {
       return;
     }
 
-    if (this.video.paused) {
-      console.info(this.videoID, 'Currently paused, ignoring...');
-      return;
-    }
+    // No logging from here on: this runs on every timeupdate.
+    if (this.video.paused) return;
 
     const duration = this.video.duration;
     // A user who seeks back before a handled range becomes eligible again.
@@ -327,21 +342,10 @@ class SponsorBlockHandler {
     );
     nextSegments.sort((s1, s2) => s1.segment[0] - s2.segment[0]);
 
-    if (!nextSegments.length) {
-      console.info(this.videoID, 'No more segments');
-      return;
-    }
+    if (!nextSegments.length) return;
 
     const [segment] = nextSegments;
     const [start, end] = segment.segment;
-    console.info(
-      this.videoID,
-      'Scheduling skip of',
-      segment,
-      'in',
-      start - this.video.currentTime
-    );
-
     this.nextSkipTimeout = setTimeout(() => {
       if (!this.active) return;
       if (this.video.paused) {

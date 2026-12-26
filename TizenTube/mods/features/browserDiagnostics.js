@@ -36,6 +36,10 @@ const EVENT_OUTCOMES = Object.freeze({
   'startup-navigation-failed': ['failed'],
   'startup-navigation-cancelled': ['user-input'],
   'home-feed-guard': ['filtered', 'reloaded', 'failed', 'stopped'],
+  'whos-watching-return': ['off', 'short', 'video', 'own-screen', 'opened', 'already-asking', 'asked', 'failed'],
+  'whos-watching-launch': ['asked'],
+  'startup-page-to-script': ['observed'],
+  'startup-script-load': ['downloaded', 'saved-copy', 'unknown'],
   'startup-readiness-mode': [
     'faster', 'normal-disabled', 'normal-interrupted', 'normal-storage-unavailable', 'normal-fallback',
   ],
@@ -903,6 +907,22 @@ export const browserDiagnostics = new BrowserDiagnosticRecorder({
   windowObject: typeof window !== 'undefined' ? window : null,
   enabled: false,
 });
+
+/**
+ * What happened before YTArk could run, from the page's own clock: how long the
+ * page had been loading, and how long the script took to arrive. The time
+ * Android and the engine need before the page starts is not visible here.
+ */
+export function recordScriptArrival(recorder = browserDiagnostics, perf = typeof performance !== 'undefined' ? performance : null) {
+  if (!recorder.active) return;
+  try {
+    recorder.record('startup-page-to-script', 'observed', 'observed', perf.now());
+    const entry = perf.getEntriesByType('resource').filter(item => /\/userScript\.js(?:[?#]|$)/.test(item.name)).pop();
+    if (!entry) return;
+    const outcome = entry.transferSize > 0 ? 'downloaded' : entry.decodedBodySize > 0 ? 'saved-copy' : 'unknown';
+    recorder.record('startup-script-load', outcome, 'observed', entry.duration);
+  } catch (_) { /* no resource timing on this engine */ }
+}
 
 function initializeBrowserRecorder() {
   // Avoid even touching the diagnostics key or registering listeners when OFF.

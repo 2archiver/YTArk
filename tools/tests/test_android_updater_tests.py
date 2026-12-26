@@ -316,7 +316,7 @@ class RepackDefaultsTests(unittest.TestCase):
         config = validate_release.load_config()
         args = repack_apk.build_parser().parse_args([
             "--base", "base.apk", "--architecture", "armv7", "--out", "out.apk",
-            "--updater-dex", "classes.dex", "--script-url", "https://example.invalid/?v=",
+            "--updater-dex", "classes.dex", "--script-url", "https://example.invalid/#v=",
         ])
         self.assertEqual(str(args.version_code), config["VERSION_CODE"])
         self.assertEqual(args.version_name, config["VERSION_NAME"])

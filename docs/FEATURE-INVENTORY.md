@@ -82,7 +82,7 @@ APK. Only the first two can be true before a device run.
 | 14 | Video queuing | per feature | `features/videoQueuing.js` | — | NOT RUN |
 | 15 | Chapters, previous/next, long press (initialized with the UI since 2.5, follows `enableLongPress`), Shorts toggle | ON | `ui/chapters.js`, `ui/ui.js`, `config.js` | — | NOT RUN |
 | 16 | Hide watched videos, end-screen cards | OFF | `config.js` | — | NOT RUN |
-| 17 | Clock overlay (opt-in) | OFF | `ui/clock.js` | — | NOT RUN |
+| 17 | Clock overlay | removed in 5.1 | — | Schema 14 drops the four stored keys | — |
 | 18 | Screen dimming (opt-in) | OFF | `config.js` | — | NOT RUN |
 | 19 | Sidebar customisation | per config | `ui/sidebarModification.js` | "Disable channels on sidebar" was retired in 4.0 (schema 10 drops the stored key); hidden-entry and order preferences remain | NOT RUN |
 | 20 | Platform Cobalt user agent only (the experimental profile control was removed in 2.5; a one-shot retirement hands the platform agent back) | platform default | `features/userAgentRetirement.js` | `branding-guest-ua.test.mjs`, `settings-cleanup.test.mjs` | NOT RUN |
@@ -160,7 +160,7 @@ account, cookie and session storage is never read or written.
 
 Internal identifiers that were **not** renamed because changing them risks
 compatibility: `window.h5vcc.tizentube` (the upstream bridge object),
-`tizentube-clock` (DOM id), `tizentube_category` (settings key), the
+`tizentube_category` (settings key), the
 `io.gh.reisxd.tizentube.cobalt` old-package references checked by
 `repack_apk.py`, and the upstream script URL pattern.
 

@@ -167,16 +167,6 @@
                         "searchResults": "Wyniki wyszukiwania"
                     },
                     "sortSubscriptionsByAlphabet": "Sortuj subskrypcje alfabetycznie",
-                    "clock": {
-                        "title": "Zegar",
-                        "subtitle": "Wyświetlaj zegar na ekranie",
-                        "options": {
-                            "enableClock": "Włącz zegar",
-                            "isClock12HourFormat": "Format 12-godzinny",
-                            "clockShowSeconds": "Pokaż sekundy",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
-                        }
-                    },
                     "enableShrinkingThumbnails": "Enable Shrinked Thumbnails",
                     "sortSidebarContents": {
                         "title": "Sort Sidebar Contents",

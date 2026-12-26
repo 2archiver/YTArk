@@ -57,7 +57,7 @@ export function onHomeRoute(locationObject = typeof window !== 'undefined' ? win
 const BROWSE = 'ytlr-tv-browse-renderer';
 const HOME_CONTENT = ['ytlr-tile-renderer', 'ytlr-horizontal-list-renderer', 'ytlr-section-list-renderer', 'ytlr-thumbnail-details']
   .map(tag => `${BROWSE} ${tag}`).join(', ');
-const PICKER = 'ytlr-account-selector, .ytLrAccountSelectorHost, .ytLrAccountPicker';
+const PICKER = 'body.WEB_PAGE_TYPE_ACCOUNT_SELECTOR, ytlr-account-selector, .ytLrAccountSelectorHost, .ytLrAccountPicker';
 const AD_LABEL = /^\s*Sponsored\s*(?:$|[\u2022\u00b7])/;
 
 export function homeIsDrawn(d) {

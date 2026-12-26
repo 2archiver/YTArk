@@ -145,16 +145,6 @@
                         "subtitle": "اختر الصفحة الافتراضية عند بدء التطبيق"
                     },
                     "sortSubscriptionsByAlphabet": "ترتيب الاشتراكات أبجديًا",
-                    "clock": {
-                        "title": "الساعة",
-                        "subtitle": "عرض الساعة على الشاشة",
-                        "options": {
-                            "enableClock": "تمكين الساعة",
-                            "isClock12HourFormat": "استخدام نظام 12 ساعة",
-                            "clockShowSeconds": "عرض الثواني على الساعة",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
-                        }
-                    },
                     "categories": {
                         "search": "Search",
                         "home": "Home",

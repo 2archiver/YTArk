@@ -28,7 +28,7 @@ describe('fresh installation defaults', () => {
     assert.equal(config.configRead('uiTheme'), undefined);
     assert.equal(config.configRead('hidePlayerWatermark'), true);
     assert.equal(config.configRead('removePlayerScrim'), true);
-    assert.equal(config.configRead('fasterStartup'), false, 'the experimental faster start begins off');
+    assert.equal(config.configRead('fasterStartup'), true, 'the faster start is the normal one');
     assert.equal(config.configRead('recordBrowserDiagnostics'), false, 'browser diagnostics are default-off on a fresh install');
     assert.equal(config.configRead('enableSigninReminder'), undefined, 'the guest sign-in reminder preference is retired');
     assert.equal(config.configKeys().includes('enableSigninReminder'), false);
@@ -41,7 +41,7 @@ describe('fresh installation defaults', () => {
     storage['yt.leanback.default::recurring_actions'] = '{}';
     const restarted = await loadConfig(storage);
     assert.equal(restarted.configRead('hidePlayerWatermark'), true, 'the fresh-install defaults survive a restart');
-    assert.equal(restarted.configRead('fasterStartup'), false);
+    assert.equal(restarted.configRead('fasterStartup'), true);
     assert.equal(restarted.getConfigMeta().freshInstall, false);
     assert.equal(restarted.getConfigMeta().migratedFrom, null);
   });
@@ -150,7 +150,7 @@ describe('malformed saved settings', () => {
       'only the exact UI-supported command object is accepted');
     const migrated = config.migrateConfig(null, { hasLeanbackHistory: false });
     assert.equal(migrated.freshInstall, true);
-    assert.equal(migrated.config.fasterStartup, false);
+    assert.equal(migrated.config.fasterStartup, true);
     const future = config.migrateConfig({ configSchemaVersion: 99, uiTheme: 'youtube' }, {});
     assert.equal(future.config.configSchemaVersion, 99, 'a newer schema marker is never downgraded');
     assert.equal(future.config.uiTheme, 'youtube', 'a newer schema is left untouched, key included');
@@ -165,7 +165,7 @@ describe('browser diagnostics migration', () => {
     const missing = await loadConfig(storage);
     assert.equal(missing.configRead('recordBrowserDiagnostics'), false);
     assert.equal(missing.configRead('enableAdBlock'), false);
-    assert.equal(missing.configRead('configSchemaVersion'), 13);
+    assert.equal(missing.configRead('configSchemaVersion'), 14);
     assert.equal(missing.configRead('startupDiagnosticRunKind'), undefined);
     assert.equal(Object.hasOwn(stored(storage), 'startupDiagnosticRunKind'), false);
 
@@ -211,7 +211,7 @@ describe('sidebar channel toggle retirement', () => {
     assert.deepEqual(config.configRead('disabledSidebarContents'), ['FEhistory']);
     assert.deepEqual(config.configRead('sidebarContentsOrder'), ['FEhome']);
     assert.equal(config.configRead('enableYtarkGuideEntry'), true);
-    assert.equal(config.configRead('configSchemaVersion'), 13);
+    assert.equal(config.configRead('configSchemaVersion'), 14);
     assert.equal(config.getConfigMeta().migratedFrom, 9);
     assert.deepEqual(config.getConfigMeta().retiredValues, { disableChannelsOnSidebar: true });
   });
@@ -232,8 +232,32 @@ describe('Liquid Glass becomes one switch', () => {
       }
       assert.equal(config.configRead('oledBlack'), true);
       assert.equal(config.configRead('showAutomaticProfilePicker'), true, "Who's watching is untouched");
-      assert.equal(stored(storage).configSchemaVersion, 13);
+      assert.equal(stored(storage).configSchemaVersion, 14);
     }
+  });
+});
+
+describe('Faster startup becomes the normal start', () => {
+  it('is switched on once for everyone, and off stays off after that', async () => {
+    const storage = propertyStorage({ [CONFIG_KEY]: JSON.stringify({ configSchemaVersion: 13, fasterStartup: false }) });
+    const config = await loadConfig(storage);
+    assert.equal(config.configRead('fasterStartup'), true);
+    config.configWrite('fasterStartup', false);
+    assert.equal((await loadConfig(storage)).configRead('fasterStartup'), false);
+  });
+});
+
+describe('the on-screen clock is gone', () => {
+  it('forgets that it was on, with its three options, and keeps everything else', async () => {
+    const clock = { enableClock: true, isClock12HourFormat: true, clockShowSeconds: true, clockHideWhenVideoPlaying: true };
+    const storage = propertyStorage({ [CONFIG_KEY]: JSON.stringify({ configSchemaVersion: 13, ...clock, oledBlack: true, liquidGlass: true }) });
+    const config = await loadConfig(storage);
+    for (const key of Object.keys(clock)) {
+      assert.equal(config.configKeys().includes(key), false);
+      assert.equal(Object.hasOwn(stored(storage), key), false, `${key} is removed from storage`);
+    }
+    assert.equal(config.configRead('oledBlack'), true);
+    assert.equal(config.configRead('liquidGlass'), true);
   });
 });
 
@@ -370,10 +394,10 @@ describe('writes, resets and storage failure', () => {
       get() { return '{}'; },
       set() { throw new Error('QuotaExceededError'); },
     });
-    assert.doesNotThrow(() => config.configWrite('enableClock', true));
-    assert.doesNotThrow(() => config.configWrite('enableClock', false));
-    config.configWriteMany({ enableClock: true, removePlayerScrim: false });
-    assert.equal(config.configRead('enableClock'), true);
+    assert.doesNotThrow(() => config.configWrite('autoFrameRate', true));
+    assert.doesNotThrow(() => config.configWrite('autoFrameRate', false));
+    config.configWriteMany({ autoFrameRate: true, removePlayerScrim: false });
+    assert.equal(config.configRead('autoFrameRate'), true);
     assert.equal(config.lastPersistSucceeded(), false);
     assert.equal(failures.length, 1, 'one notice per session, no toast spam');
   });
@@ -391,10 +415,10 @@ describe('writes, resets and storage failure', () => {
     const keys = [];
     const listener = event => keys.push(event.detail.key);
     config.configChangeEmitter.addEventListener('configChange', listener);
-    config.configWriteMany({ enableClock: true, hidePlayerWatermark: false, removePlayerScrim: false });
+    config.configWriteMany({ autoFrameRate: true, hidePlayerWatermark: false, removePlayerScrim: false });
     config.configChangeEmitter.removeEventListener('configChange', listener);
     assert.equal(writes, 1);
-    assert.deepEqual(keys, ['enableClock', 'hidePlayerWatermark', 'removePlayerScrim']);
+    assert.deepEqual(keys, ['autoFrameRate', 'hidePlayerWatermark', 'removePlayerScrim']);
   });
 
   it('resets only the requested YTArk keys and never other storage', async () => {

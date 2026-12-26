@@ -167,16 +167,6 @@
                         "searchResults": "Результати пошуку"
                     },
                     "sortSubscriptionsByAlphabet": "Сортувати підписки в алфавітному порядку",
-                    "clock": {
-                        "title": "Годинник",
-                        "subtitle": "Показувати годинник на екрані",
-                        "options": {
-                            "enableClock": "Увімкнути годинник",
-                            "isClock12HourFormat": "Використовувати 12-годинний формат",
-                            "clockShowSeconds": "Показувати секунди",
-                            "clockHideWhenVideoPlaying": "Приховувати годинник під час перегляду відео"
-                        }
-                    },
                     "enableShrinkingThumbnails": "Увімкнути зменшення мініатюр",
                     "sortSidebarContents": {
                         "title": "Упорядкування бокового меню",

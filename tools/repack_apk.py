@@ -36,9 +36,12 @@ import zipfile
 # third_party/blink/renderer/core/dom/document.cc (Document::ImplicitClose)
 #   std::string("https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js?v=")
 #     + std::to_string(epoch_time);
-# The timestamp is appended at runtime, so any same-or-shorter URL ending in
-# "?v=" can replace the literal; pad the remainder with '0' (still a valid
-# query value once the timestamp is appended).
+# The timestamp is appended at runtime. Behind "?v=" it made every launch ask for
+# a new address, so the whole script was downloaded and compiled again each time.
+# YTArk's address names an immutable tag, so the timestamp goes behind "#v="
+# instead: a fragment is not part of what is requested, and the TV may keep its
+# copy (and the compiled code) until an update brings a new tag. Pad the
+# remainder with '0'.
 # ---------------------------------------------------------------------------
 
 OLD_SCRIPT_URL = b"https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js?v="
@@ -58,16 +61,16 @@ def run(cmd, **kwargs):
 def make_replacement_url(new_url: str) -> bytes:
     """Validate the new script URL and pad it to the exact old byte length."""
     new = new_url.encode("ascii")
-    if not new.endswith(b"?v="):
+    if not new.endswith(b"#v="):
         raise SystemExit(
-            f"ERROR: --script-url must end with '?v=' (the app appends a "
-            f"timestamp at runtime). Got: {new_url!r}")
+            f"ERROR: --script-url must end with '#v=' (the app appends a "
+            f"timestamp at runtime, and behind '?' it would defeat the cache). Got: {new_url!r}")
     if len(new) > len(OLD_SCRIPT_URL):
         raise SystemExit(
             f"ERROR: replacement URL is {len(new)} bytes, must be <= "
             f"{len(OLD_SCRIPT_URL)} (length of the compiled-in literal). "
             f"Shorten the tag/repo: {new_url!r}")
-    # Pad inside the query value:  ?v=000...  + <timestamp>  stays valid.
+    # Pad inside the fragment:  #v=000...  + <timestamp>  is never requested.
     padded = new + b"0" * (len(OLD_SCRIPT_URL) - len(new))
     assert len(padded) == len(OLD_SCRIPT_URL)
     return padded
@@ -761,7 +764,7 @@ def self_test() -> None:
         print(f"PASS: OLD_SCRIPT_URL is {len(OLD_SCRIPT_URL)} bytes")
 
     # 2. Replacement construction + binary patch round-trip.
-    new_url = "https://cdn.jsdelivr.net/gh/example/user-repo@s7/userScript.js?v="
+    new_url = "https://cdn.jsdelivr.net/gh/example/user-repo@s7/userScript.js#v="
     repl = make_replacement_url(new_url)
     if len(repl) != len(OLD_SCRIPT_URL):
         print("FAIL: replacement length mismatch")
@@ -769,8 +772,8 @@ def self_test() -> None:
     if not repl.startswith(new_url.encode()):
         print("FAIL: padding must extend, not alter, the URL")
         ok = False
-    if not repl.endswith(b"?v=" + b"0" * (len(repl) - len(new_url.encode()))):
-        print("FAIL: padding must be '0' bytes directly after '?v='")
+    if not repl.endswith(b"#v=" + b"0" * (len(repl) - len(new_url.encode()))):
+        print("FAIL: padding must be '0' bytes directly after '#v='")
         ok = False
 
     fake = b"prefix\x00" + OLD_SCRIPT_URL + b"\x00suffix" + OLD_SCRIPT_URL
@@ -788,7 +791,7 @@ def self_test() -> None:
         print("PASS: binary patch replaced all occurrences, length preserved")
 
     # 3. URL too long must be rejected.
-    too_long = "https://cdn.jsdelivr.net/gh/" + "a" * 40 + "/userScript.js?v="
+    too_long = "https://cdn.jsdelivr.net/gh/" + "a" * 40 + "/userScript.js#v="
     try:
         make_replacement_url(too_long)
         print("FAIL: over-length URL accepted")
@@ -798,7 +801,7 @@ def self_test() -> None:
 
     # 4. Real repo slug length budget check (2archiver/YTArk).
     base = "https://cdn.jsdelivr.net/gh/2archiver/YTArk@"
-    tail = "/userScript.js?v="
+    tail = "/userScript.js#v="
     budget = len(OLD_SCRIPT_URL) - len(base) - len(tail)
     if budget < 5:
         print(f"FAIL: tag budget for real repo is only {budget} chars")
@@ -999,7 +1002,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--app-name", default="YTArk")
     ap.add_argument("--app-id", default="io.github.twoarchiver.ytark")
     ap.add_argument("--script-url", required=False,
-                    help="replacement userscript URL, must end with '?v='")
+                    help="replacement userscript URL, must end with '#v='")
     # Defaults come from release/version.properties, never from a hand-typed
     # literal: a manual repack used to be able to package the previous draft's
     # version (2.9.1 / 2090100) while the release contract said otherwise. The

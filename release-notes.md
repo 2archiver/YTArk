@@ -1,5 +1,5 @@
-Home without the sponsored banner, and one faster Liquid Glass.
+Liquid Glass and OLED Black work again, and YTArk starts faster.
 
-- The sponsored Home banner is removed.
-- Ads are found anywhere on a page.
-- The glass player bar is fully joined.
+- Both themes show again.
+- Who's watching shows after a force stop.
+- The TV now keeps YTArk's script.

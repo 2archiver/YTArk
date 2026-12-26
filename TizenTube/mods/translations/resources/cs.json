@@ -145,16 +145,6 @@
                         "subtitle": "Zvolte výchozí stránku, na kterou YTArk přejde při spuštění"
                     },
                     "sortSubscriptionsByAlphabet": "Seřadit Odběry Abecedně",
-                    "clock": {
-                        "title": "Hodiny",
-                        "subtitle": "Zobrazovat hodiny na obrazovce",
-                        "options": {
-                            "enableClock": "Povolit hodiny",
-                            "isClock12HourFormat": "Použít 12-ti hodinový formát hodin",
-                            "clockShowSeconds": "Zobrazovat sekundy na hodinách",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
-                        }
-                    },
                     "categories": {
                         "search": "Search",
                         "home": "Home",

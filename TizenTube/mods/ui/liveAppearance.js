@@ -26,7 +26,7 @@ const SETTLE_MS = 400;
 const RECHECK_MS = 180;
 const MAX_CONTROLS_PER_PASS = 40;
 
-export function createLiveAppearance({ documentObject: d, read, windowObject = null } = {}) {
+export function createLiveAppearance({ documentObject: d, read, windowObject = null, onLabelled = () => {} } = {}) {
   const w = windowObject || (d && d.defaultView);
   const labelled = new Map();
   let judged = new WeakSet(); // buttons already looked at
@@ -193,6 +193,7 @@ export function createLiveAppearance({ documentObject: d, read, windowObject = n
       recheckTimer = later(() => { recheckTimer = null; scan(); }, RECHECK_MS);
     }
     waitForStillness();
+    onLabelled(true);
   }
 
   function onChange() {
@@ -223,6 +224,7 @@ export function createLiveAppearance({ documentObject: d, read, windowObject = n
     judged = new WeakSet();
     sidebarBody = null;
     d?.documentElement?.classList?.remove(SIDEBAR_STATE_CLASS);
+    onLabelled(false);
   }
 
   /** Follow the settings: label the page when a theme is on, clean up when not. */

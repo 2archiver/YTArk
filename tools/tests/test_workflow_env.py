@@ -60,7 +60,7 @@ class WorkflowEnvTests(unittest.TestCase):
         self.assertNotIn(WRITES_ENV, candidate[bind][1])
         self.assertIn("SCRIPT_URL=$script_url", candidate[bind][1])
         self.assertIn(
-            'script_url="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${SCRIPT_TAG}/userScript.js?v="',
+            'script_url="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${SCRIPT_TAG}/userScript.js#v="',
             candidate[bind][1],
         )
 

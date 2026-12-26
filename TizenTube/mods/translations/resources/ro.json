@@ -147,16 +147,6 @@
                         "subtitle": "Alege pagina implicită pe care YTArk o deschide la pornire"
                     },
                     "sortSubscriptionsByAlphabet": "Sortează abonamentele în ordine alfabetică",
-                    "clock": {
-                        "title": "Ceas",
-                        "subtitle": "Afișează un ceas pe ecran",
-                        "options": {
-                            "enableClock": "Activează ceasul",
-                            "isClock12HourFormat": "Folosește formatul de 12 ore pentru ceas",
-                            "clockShowSeconds": "Afișează secundele la ceas",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
-                        }
-                    },
                     "categories": {
                         "search": "Search",
                         "home": "Home",

@@ -152,3 +152,26 @@ test('destination parsing accepts only the fixed startup allowlist and exact com
   ]) assert.equal(readStartupDestination(unsupported, warn), null, unsupported);
   assert.ok(warnings.length >= 6, 'unsupported and malformed destinations are reported for diagnostics only');
 });
+
+test("Launch to waits behind Who's watching and opens once a profile is chosen", () => {
+  let picker = true; const commands = [];
+  const nav = createStartupNavigation({
+    configRead: key => (key === 'reloadHomeOnStartup' ? true : '{"browseEndpoint":{"browseId":"FEsubscriptions"}}'),
+    resolveCommand: cmd => { commands.push(cmd); return true; },
+    hasResolver: () => true, isHomeRoute: () => true, blocked: () => picker,
+  });
+  for (let i = 0; i < 5; i += 1) assert.equal(nav.tryRun(), false);
+  assert.deepEqual(commands, [], 'nothing navigates over the picker');
+  picker = false;
+  assert.equal(nav.tryRun(), true);
+  assert.deepEqual(commands, [{ browseEndpoint: { browseId: 'FEsubscriptions' } }]);
+});
+
+test("Home without a destination never waits for Who's watching", () => {
+  const nav = createStartupNavigation({
+    configRead: key => (key === 'reloadHomeOnStartup' ? true : null), resolveCommand: () => assert.fail('no command'),
+    hasResolver: () => true, isHomeRoute: () => true, blocked: () => true,
+  });
+  assert.equal(nav.tryRun(), true);
+  assert.equal(nav.status, 'skipped');
+});

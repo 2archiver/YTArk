@@ -146,16 +146,6 @@
                         "subtitle": "Chọn trang mặc định mà YTArk sẽ mở khi khởi động"
                     },
                     "sortSubscriptionsByAlphabet": "Sắp xếp các kênh đăng ký theo bảng chữ cái",
-                    "clock": {
-                        "title": "Đồng hồ",
-                        "subtitle": "Hiển thị đồng hồ trên màn hình",
-                        "options": {
-                            "enableClock": "Hiển thị đồng hồ",
-                            "isClock12HourFormat": "Sử dụng dịnh dạng đồng hồ 12H",
-                            "clockShowSeconds": "Hiển thị số giây",
-                            "clockHideWhenVideoPlaying": "Ẩn đồng hồ khi video đang phát"
-                        }
-                    },
                     "categories": {
                         "search": "Tìm kiếm",
                         "home": "Trang chủ",

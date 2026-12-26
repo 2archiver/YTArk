@@ -181,16 +181,6 @@
                         "searchResults": "検索結果"
                     },
                     "sortSubscriptionsByAlphabet": "登録しているチャンネルをアルファベット順に並べ替える",
-                    "clock": {
-                        "title": "時計",
-                        "subtitle": "画面に時計を表示します",
-                        "options": {
-                            "enableClock": "時計を有効にする",
-                            "isClock12HourFormat": "12 時間制の時計を使用する",
-                            "clockShowSeconds": "時計に秒数を表示する",
-                            "clockHideWhenVideoPlaying": "動画再生中に時計を非表示にする"
-                        }
-                    },
                     "enableShrinkingThumbnails": "縮小したサムネイルを有効にする"
                 }
             },

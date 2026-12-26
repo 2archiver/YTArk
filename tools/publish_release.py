@@ -910,7 +910,7 @@ def verify_candidate_static(
 
 
 def script_url(config: dict[str, str], repository: str = TRUSTED_REPOSITORY) -> str:
-    return f"https://cdn.jsdelivr.net/gh/{repository}@{config['SCRIPT_TAG']}/userScript.js?v="
+    return f"https://cdn.jsdelivr.net/gh/{repository}@{config['SCRIPT_TAG']}/userScript.js#v="
 
 
 def verify_script_binding(apk: Path, url: str) -> None:

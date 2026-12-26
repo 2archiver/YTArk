@@ -31,17 +31,30 @@ class LauncherArtworkTests(unittest.TestCase):
                 image.save(path)
                 self.assertFalse(art.artifact_matches(path, expected))
 
-    def test_packaged_art_is_the_exact_supplied_image(self):
+    def test_the_supplied_mark_is_kept_and_its_tile_is_gone(self):
         source = art.SOURCE.read_bytes()
         self.assertEqual(hashlib.sha256(source).hexdigest(),
                          'de815a58125d65b5e0dd8faab7e80cbeaa9d9a06025575b72968dd0884db4e28')
-        self.assertEqual((art.ROOT / 'android-updater/drawable-nodpi/ytark_artwork.png').read_bytes(), source)
+        with Image.open(art.ROOT / 'android-updater/drawable-nodpi/ytark_artwork.png') as packaged:
+            self.assertEqual(packaged.tobytes(), art.mark_image().tobytes())
+        # Over white the mark looks as supplied. Only the tile's near-white and grey went.
+        shown = Image.new('RGBA', art.mark_image().size, '#FFFFFF')
+        shown.alpha_composite(art.mark_image())
+        x, y = art.MARK_CENTER
+        radius = art.MARK_RADIUS
+        supplied = art.source_image().convert('RGB').crop((x - radius, y - radius, x + radius, y + radius))
+        for red, green, blue, alpha in art.mark_image().get_flattened_data():
+            self.assertFalse(alpha and max(green, blue) > red, 'no grey or white of the tile is left')
+        for was, now, alpha in zip(supplied.get_flattened_data(), shown.convert('RGB').get_flattened_data(),
+                                   art.mark_image().getchannel('A').get_flattened_data()):
+            if was[0] - min(was[1:]) > 90 and alpha:
+                self.assertLessEqual(max(abs(a - b) for a, b in zip(was, now)), 3)
         for density, size in art.MIPMAPS.items():
             path = art.ROOT / f'android-updater/mipmap-{density}/ytark_launcher.png'
             with Image.open(path) as icon:
                 self.assertEqual(icon.size, (size, size))
                 self.assertEqual(icon.mode, 'RGBA')
-                self.assertEqual(icon.getpixel((0, 0))[3], 0)
+                self.assertEqual(icon.getpixel((0, 0)), (255, 255, 255, 255), 'the background fills the whole icon')
 
     def test_banner_font_is_pinned_and_wordmark_has_clear_separation(self):
         self.assertEqual(hashlib.sha256(art.FONT.read_bytes()).hexdigest(), art.FONT_SHA256)
@@ -50,7 +63,7 @@ class LauncherArtworkTests(unittest.TestCase):
         self.assertEqual(banner.size, (640, 360))
         # Compare the logo's entire left region to an independently placed copy.
         expected = Image.new('RGBA', (640, 360), '#F5F6F8')
-        expected.alpha_composite(art.source_image().resize((288, 288), Image.Resampling.LANCZOS), (24, 36))
+        expected.alpha_composite(art.mark_image().resize((312, 312), Image.Resampling.LANCZOS), (12, 28))
         self.assertEqual(banner.crop((0, 0, 320, 360)).tobytes(), expected.crop((0, 0, 320, 360)).tobytes())
         # The typeset region must have breathing room on every edge at TV size.
         small = banner.resize((320, 180), Image.Resampling.LANCZOS).convert('RGB')
@@ -66,13 +79,14 @@ class LauncherArtworkTests(unittest.TestCase):
         layer = ET.fromstring(art.launcher_fg_xml()).find('item')
         self.assertEqual(layer.get(ANDROID + 'gravity'), 'center')
         size = int(layer.get(ANDROID + 'width').removesuffix('dp'))
-        image = art.source_image()
+        image = art.mark_image()
         width = image.width
         # Test original alpha pixels, including stray edge flecks. This catches
         # a scale that looks fine in a square but crops in a circular TV menu.
         radius = max(math.hypot(i % width - width / 2, i // width - width / 2)
                      for i, alpha in enumerate(image.getchannel('A').get_flattened_data()) if alpha > 127)
         self.assertLessEqual(radius * size / width, 33)
+        self.assertGreater(radius * size / width, 32, 'and it uses that room')
 
     def test_repack_installs_every_referenced_drawable_and_round_icon(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -88,7 +102,8 @@ class LauncherArtworkTests(unittest.TestCase):
             for path in (root / 'res').rglob('*.xml'):
                 for kind, name in re.findall(r'@(drawable|mipmap)/([\w]+)', path.read_text(encoding='utf-8')):
                     self.assertTrue(any((root / 'res').glob(f'{kind}*/{name}.*')), (path, kind, name))
-            self.assertEqual((root / 'res/drawable-nodpi/ytark_artwork.png').read_bytes(), art.SOURCE.read_bytes())
+            self.assertEqual((root / 'res/drawable-nodpi/ytark_artwork.png').read_bytes(),
+                             (art.ROOT / 'android-updater/drawable-nodpi/ytark_artwork.png').read_bytes())
             with Image.open(root / 'res/drawable-nodpi/ytark_tv_banner.png') as banner:
                 self.assertEqual(banner.size, (640, 360))
 

@@ -167,16 +167,6 @@
                         "searchResults": "Suchergebnisse"
                     },
                     "sortSubscriptionsByAlphabet": "Abonnements alphabetisch sortieren",
-                    "clock": {
-                        "title": "Uhr",
-                        "subtitle": "Die Uhr auf dem Bildschirm anzeigen",
-                        "options": {
-                            "enableClock": "Uhr aktivieren",
-                            "isClock12HourFormat": "12-Stunden-Format",
-                            "clockShowSeconds": "Sekunden anzeigen",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
-                        }
-                    },
                     "enableShrinkingThumbnails": "Enable Shrinked Thumbnails",
                     "sortSidebarContents": {
                         "title": "Sort Sidebar Contents",

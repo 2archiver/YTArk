@@ -7,7 +7,7 @@ export function readStartupDestination(raw, warn = null) {
 }
 
 export function createStartupNavigation({
-  configRead, resolveCommand, hasResolver, isHomeRoute = null, mark = () => {}, warn = null,
+  configRead, resolveCommand, hasResolver, isHomeRoute = null, blocked = () => false, mark = () => {}, warn = null,
 }) {
   let status = 'pending';
   let dispatched = null;
@@ -71,6 +71,10 @@ export function createStartupNavigation({
           return true;
         }
       }
+      // Never navigate over Who's watching: the page waits until it is answered.
+      let held = false;
+      try { held = blocked() === true; } catch (_) { held = false; }
+      if (held) return false;
       const category = destination ? 'explicit-destination' : 'soft-reload';
       const command = destination || { signalAction: { signal: 'SOFT_RELOAD_PAGE' } };
       // An invocation that throws can have performed a side effect already.

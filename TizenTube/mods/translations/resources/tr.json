@@ -145,16 +145,6 @@
                         "subtitle": "YTArk'un açılışta varsayılan olarak açacağı sayfayı seçin"
                     },
                     "sortSubscriptionsByAlphabet": "Abonelikleri Alfabetik Sırala",
-                    "clock": {
-                        "title": "Saat",
-                        "subtitle": "Ekranda saat göster",
-                        "options": {
-                            "enableClock": "Saati Etkinleştir",
-                            "isClock12HourFormat": "Saat için 12 Saat Formatını Kullan",
-                            "clockShowSeconds": "Saatte Saniyeleri Göster",
-                            "clockHideWhenVideoPlaying": "Video Oynatılırken Saati Gizle"
-                        }
-                    },
                     "categories": {
                         "search": "Ara",
                         "home": "Ana Sayfa",

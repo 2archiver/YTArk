@@ -20,6 +20,7 @@ import { startVersionResolution } from '../features/appVersion.js';
 import {
   showRestoreLayoutConfirm, restoreYtSettingsLayout,
 } from './ytSettingsEditor.js';
+import { noteOwnScreen } from '../features/whosWatchingReturn.js';
 import { tx } from '../translations/text.js';
 
 /** The pinned host's existing async Mojo/JNI method is patched at its Java boundary.
@@ -34,6 +35,8 @@ function openNativeRoute(screen) {
     return false;
   }
   try {
+    // The page goes to the background under this screen; the viewer has not left.
+    noteOwnScreen();
     const result = host.InstallAppFromURL('ytark://updates');
     Promise.resolve(result).then(ok => {
       if (ok === false) showToast('YTArk Updates', 'Updates could not open. Return to YTArk and try again.');

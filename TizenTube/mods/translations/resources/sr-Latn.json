@@ -145,16 +145,6 @@
                         "subtitle": "Izaberite podrazumevanu stranicu koja se otvara pri pokretanju YTArk-a"
                     },
                     "sortSubscriptionsByAlphabet": "Sortiraj pretplate po azbuci",
-                    "clock": {
-                        "title": "Sat",
-                        "subtitle": "Prikaži sat na ekranu",
-                        "options": {
-                            "enableClock": "Omogući sat",
-                            "isClock12HourFormat": "Koristi 12-časovni format za sat",
-                            "clockShowSeconds": "Prikaži sekunde na satu",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
-                        }
-                    },
                     "categories": {
                         "search": "Search",
                         "home": "Home",

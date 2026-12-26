@@ -70,10 +70,12 @@ function scoped(rootClass, selectors) {
   return selectors.map(selector => `html.${rootClass} ${selector}`).join(',\n');
 }
 
+/** Any page but the player. Named by what it is not: other page types have no known list. */
+const BROWSE_BODY = 'body:not(.WEB_PAGE_TYPE_WATCH):not(.WEB_PAGE_TYPE_SHORTS)';
 // Solid TV surfaces only. Never paint watch/player hosts or use universal
 // descendant rules: transparent transport controls must leave the video visible.
 export const OLED_SURFACES = Object.freeze([
-  'body', '#container', '#app-background', 'body.WEB_PAGE_TYPE_BROWSE ytlr-tv-browse-renderer', 'body.WEB_PAGE_TYPE_BROWSE ytlr-tv-surface-content-renderer',
+  BROWSE_BODY, '#container', '#app-background', `${BROWSE_BODY} ytlr-tv-browse-renderer`, `${BROWSE_BODY} ytlr-tv-surface-content-renderer`,
   'ytlr-guide-response', 'ytlr-classic-search-page', 'ytlr-account-selector', 'yt-overlay-toast-renderer', 'ytlr-browse', 'ytlr-search', 'ytlr-settings',
   '.ytLrGuide', '.ytLrGuideRenderer', '.ytLrGuideContent',
   '.ytLrBrowse', '.ytLrSearch', '.ytLrSettings',
@@ -87,7 +89,6 @@ const PANEL_HEADERS = ['.ytLrOverlayPanelHeaderRenderer', 'ytlr-overlay-panel-he
 
 export function buildOledCss() {
   return `html.${ROOT_CLASSES.oled} {
-  background-color: rgb(0, 0, 0) !important;
   --yt-spec-base-background: #000;
   --yt-spec-raised-background: #000;
   --yt-spec-menu-background: #000;

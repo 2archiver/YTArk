@@ -7,7 +7,6 @@ import { setupEnvironment, initEnglish, lastModal, modalItems, rowTitle } from '
 const { doc, recorded } = setupEnvironment();
 await initEnglish();
 const { configWrite, configChangeEmitter } = await import('../config.js');
-const clock = await import('../ui/clock.js');
 const { PatchSettings } = await import('../ui/customYTSettings.js');
 const resolve = await import('../resolveCommand.js');
 resolve.patchResolveCommand();
@@ -25,18 +24,6 @@ const response = () => ({
 });
 
 describe('lifecycle', () => {
-  it('keeps exactly one clock timer while shown and none after turning it off', () => {
-    for (let index = 0; index < 20; index += 1) {
-      configWrite('enableClock', true);
-      configWrite('enableClock', true);
-      assert.equal(clock.clockTimerActive(), true);
-      assert.equal(doc.querySelectorAll('[id="tizentube-clock"]').length, 1);
-      configWrite('enableClock', false);
-      assert.equal(clock.clockTimerActive(), false);
-      assert.equal(doc.querySelectorAll('[id="tizentube-clock"]').length, 0);
-    }
-  });
-
   it('does not add settings entries or rewrite the catalog on every visit', () => {
     let catalogWrites = 0;
     const listener = event => { if (event.detail.key === 'ytSettingsCatalog') catalogWrites += 1; };

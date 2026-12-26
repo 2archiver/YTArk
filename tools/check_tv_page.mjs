@@ -7,7 +7,8 @@
  *
  * It checks what unit tests cannot: that the sponsored banner of a Home feed
  * drawn *before* the userscript arrived is gone afterwards, that the profile
- * picker is left alone, and what Liquid Glass really computes to. It also saves
+ * picker is left alone, that it comes back after a minute away but never over a
+ * video, and what Liquid Glass really computes to. It also saves
  * pictures and times a scroll. The page is a model, not YouTube, and the
  * numbers come from this machine: compare them with each other, not with a TV.
  *
@@ -31,8 +32,28 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const SCRIPT_DELAY_MS = 150;
 
 await mkdir(out, { recursive: true });
+const bundle = await readFile(path.resolve(args.bundle || path.join(root, 'TizenTube/dist/userScript.js')), 'utf8');
 const html = await readFile(path.join(root, 'TizenTube/mods/tests/browser/tv-page.html'));
-const server = createServer((request, response) => { response.setHeader('content-type', 'text/html'); response.end(html); });
+const pageStyle = /<style>([\s\S]*?)<\/style>/.exec(html)[1];
+/** The page under a policy like the TV's: only its own styles count, by nonce or by address. A <style> YTArk adds does not. */
+const POLICIES = {
+  nonce: { policy: "style-src 'nonce-page'", page: String(html).replace('<style>', '<style nonce="page">') },
+  linked: { policy: "style-src 'self'", page: String(html).replace(/<style>[\s\S]*?<\/style>/, '<link rel="stylesheet" href="/tv.css">') },
+};
+let scriptRequests = 0;
+const server = createServer((request, response) => {
+  const url = new URL(request.url, 'http://tv');
+  const strict = POLICIES[url.searchParams.get('policy')];
+  if (url.pathname === '/userScript.js') {
+    scriptRequests += 1;
+    response.setHeader('content-type', 'text/javascript');
+    response.setHeader('cache-control', 'public, max-age=604800');
+    response.end(bundle); return;
+  }
+  response.setHeader('content-type', url.pathname === '/tv.css' ? 'text/css' : 'text/html');
+  if (strict) response.setHeader('content-security-policy', strict.policy);
+  response.end(url.pathname === '/tv.css' ? pageStyle : strict ? strict.page : html);
+});
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const address = `http://127.0.0.1:${server.address().port}/`;
 
@@ -62,8 +83,11 @@ const send = (method, params = {}, sessionId) => new Promise((resolve, reject) =
   const id = ++sequence; waiting.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params, sessionId }));
 });
 
+/** YouTube's own schedule for Who's watching, asked `ago` ms ago. Written once per tab, so a reload finds what YTArk left there. */
+const schedule = ago => `if(!sessionStorage.scheduled){sessionStorage.scheduled='1';localStorage['yt.leanback.default::recurring_actions']=JSON.stringify({data:{data:{whos_watching_fullscreen_zero_accounts:{lastFired:Date.now()-${ago}}}}});localStorage.removeItem('ytark-automatic-profile-picker-state-v1');}`;
+
 /** Open the page the way the TV does: Home first, userscript on load. */
-async function open({ script, config = {}, hero = 'none', picker = false, wait = 2500 }) {
+async function open({ script, config = {}, hero = 'none', picker = false, scheduled = false, policy = '', before = '', wait = 2500 }) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const call = (method, params) => send(method, params, sessionId);
@@ -75,18 +99,29 @@ async function open({ script, config = {}, hero = 'none', picker = false, wait =
   await Promise.all([call('Page.enable'), call('Runtime.enable'), call('Performance.enable')]);
   await call('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   const stored = { configSchemaVersion: 12, lastSeenVersion: '99.0.0', enableDeArrow: false, enableSponsorBlock: false, enablePremiumLogo: false, ...config };
-  await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__hero=${JSON.stringify(hero)};window.__picker=${picker};localStorage['ytaf-configuration']=${JSON.stringify(JSON.stringify(stored))};` });
+  await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__hero=${JSON.stringify(hero)};window.__picker=${picker};window.__scheduled=${scheduled !== false};${before}${scheduled === false ? '' : schedule(scheduled === true ? -1 : scheduled)}localStorage['ytaf-configuration']=${JSON.stringify(JSON.stringify(stored))};` });
   const loaded = new Promise(resolve => {
     const listener = data => { if (data.sessionId === sessionId && data.method === 'Page.loadEventFired') { events.delete(listener); resolve(); } };
     events.add(listener);
   });
-  await call('Page.navigate', { url: address });
+  await call('Page.navigate', { url: policy ? `${address}?policy=${policy}` : address });
   await loaded;
   await sleep(SCRIPT_DELAY_MS);
   if (script) await run(`${script}\n;0`);
   await sleep(wait);
   return {
     run,
+    /** The TV adds the userscript to every document, also after a reload. */
+    inject: () => run(`${script}\n;0`),
+    /** Home button, `seconds` somewhere else, and back into the app that never closed. */
+    async away(seconds) {
+      await run(`(() => { window.__sameDocument = true; let state = 'hidden'; const real = Date.now.bind(Date);
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Date.now = () => real() + ${seconds} * 1000; state = 'visible';
+        document.dispatchEvent(new Event('visibilitychange')); })()`);
+      await sleep(2500);
+    },
     async picture(name) {
       const { data } = await call('Page.captureScreenshot', { format: 'png' });
       await writeFile(path.join(out, `${name}.png`), Buffer.from(data, 'base64'));
@@ -97,6 +132,19 @@ async function open({ script, config = {}, hero = 'none', picker = false, wait =
     throttle: rate => call('Emulation.setCPUThrottlingRate', { rate }),
     close: () => send('Target.closeTarget', { targetId }),
   };
+}
+
+/** Launch after launch, with the script added by a tag as the host does: it puts the time behind `mark`. */
+async function scriptLaunches(mark, launches = 5) {
+  const before = scriptRequests; const arrival = [];
+  for (let launch = 0; launch < launches; launch += 1) {
+    const page = await open({ script: null, wait: 300 });
+    await page.throttle(4);
+    arrival.push(await page.run(`new Promise((resolve, reject) => { const start = performance.now(); const tag = document.createElement('script');
+      tag.src = '/userScript.js${mark}000' + (Date.now() + Math.random()); tag.onload = () => resolve(Math.round(performance.now() - start)); tag.onerror = reject; document.head.appendChild(tag); })`));
+    await sleep(1200); await page.close();
+  }
+  return { requests: scriptRequests - before, arrival };
 }
 
 const homeState = `({ loads: app.loads, hero: app.hero, sponsored: document.body.innerText.includes('Sponsored'),
@@ -142,6 +190,24 @@ async function glass(script, name, config) {
   return values;
 }
 
+/** Do the themes show at all when the page only accepts its own styles? */
+async function strictThemes(script, policy, before = '') {
+  const values = {};
+  const oled = await open({ script, policy, before, config: { oledBlack: true } });
+  await oled.run('scenes.sidebar()'); await sleep(700);
+  values.black = [await oled.run(css('#container', 'background-color')), await oled.run(css('ytlr-tv-browse-renderer', 'background-color')),
+    await oled.run(css('.ytLrGuideResponseContainer', 'background-color'))];
+  await oled.close();
+  const page = await open({ script, policy, before, config: { liquidGlass: true } });
+  await page.run('scenes.settings()'); await sleep(700);
+  values.panel = await page.run(css('.side', 'background-image'));
+  values.header = await page.run(css('ytlr-overlay-panel-header-renderer', 'background-color'));
+  if (script === bundle && !before) await page.picture(`after-strict-${policy}-settings`);
+  await page.close();
+  return values;
+}
+const themesShow = values => values.black.every(color => color === 'rgb(0, 0, 0)') && values.panel.includes('gradient') && values.header === 'rgba(0, 0, 0, 0)';
+
 /** Main-thread milliseconds and frames for the same scripted key presses. */
 async function timing(script, config) {
   const measure = async (page, action) => {
@@ -165,7 +231,6 @@ async function timing(script, config) {
   return { scroll, settings };
 }
 
-const bundle = await readFile(path.resolve(args.bundle || path.join(root, 'TizenTube/dist/userScript.js')), 'utf8');
 const baseline = args.baseline ? await readFile(path.resolve(args.baseline), 'utf8') : null;
 const report = {};
 try {
@@ -187,6 +252,62 @@ try {
   assert.equal(report.picker.loads, 1, 'the Home of the chosen profile is already clean');
   assert.equal(report.picker.hero, null);
   await picker.close();
+
+  // 5.0 lost both themes on a real TV: its <style> was in the page and ignored.
+  report.strict = {};
+  for (const policy of Object.keys(POLICIES)) {
+    report.strict[policy] = await strictThemes(bundle, policy);
+    assert.ok(themesShow(report.strict[policy]), `${policy}: themes do not show when the page only accepts its own styles: ${JSON.stringify(report.strict[policy])}`);
+    if (baseline) report.strict[`${policy}Before`] = await strictThemes(baseline, policy);
+  }
+  report.strict.noSheets = await strictThemes(bundle, 'linked', 'delete Document.prototype.adoptedStyleSheets;delete window.CSSStyleSheet;');
+  assert.ok(themesShow(report.strict.noSheets), `without any stylesheet the themes are painted directly: ${JSON.stringify(report.strict.noSheets)}`);
+
+  report.scriptDelivery = { bytes: bundle.length, query: await scriptLaunches('?v='), fragment: await scriptLaunches('#v=') };
+  assert.equal(report.scriptDelivery.query.requests, 5, 'up to 5.0 every launch downloaded the script again');
+  assert.equal(report.scriptDelivery.fragment.requests, 1, 'the kept copy is used until the address changes');
+
+  const whosWatching = `({ asking: !!document.querySelector('ytlr-account-selector'), restarted: window.__sameDocument !== true, loads: app.loads, hash: location.hash })`;
+  const returning = async (config, seconds, before) => {
+    const page = await open({ script: bundle, config, scheduled: true });
+    if (before) await page.run(before);
+    await page.away(seconds);
+    return { page, state: await page.run(whosWatching) };
+  };
+  const asked = await returning({ showAutomaticProfilePicker: true }, 61);
+  assert.deepEqual(asked.state, { asking: true, restarted: true, loads: 0, hash: '#/' }, "a minute away from Home brings Who's watching back");
+  await asked.page.inject(); await sleep(4000);
+  assert.deepEqual(await asked.page.run(whosWatching), { asking: true, restarted: true, loads: 0, hash: '#/' }, 'YTArk leaves it open until someone answers');
+  await asked.page.picture('after-whos-watching-return');
+  await asked.page.close();
+  report.whosWatching = { asked: asked.state };
+  // Force-stopped before anything was saved: the prompt looks recently shown, and YouTube opens Home without asking.
+  const dueAgain = "Object.values(JSON.parse(localStorage['yt.leanback.default::recurring_actions']).data.data).every(item => item.lastFired === 0)";
+  const killed = async (script, on) => open({ script, config: { showAutomaticProfilePicker: on }, scheduled: 3_600_000, wait: 3000 });
+  const skipped = await killed(bundle, true);
+  assert.equal((await skipped.run(whosWatching)).asking, true, 'a launch that skipped the question asks after all');
+  await skipped.inject(); await sleep(3500);
+  report.whosWatching.afterKill = await skipped.run(whosWatching);
+  assert.equal(report.whosWatching.afterKill.asking, true, 'and does not start over again');
+  assert.equal(report.whosWatching.afterKill.loads, 0);
+  assert.equal(await skipped.run(dueAgain), true, 'already due for the next launch, with no sign that this one ends');
+  await skipped.close();
+  const off = await killed(bundle, false);
+  assert.equal((await off.run(whosWatching)).asking, false, 'off stays off');
+  await off.close();
+  if (baseline) { const old = await killed(baseline, true); report.whosWatching.afterKillBefore = await old.run(whosWatching); await old.close(); }
+
+  for (const [name, config, seconds, before] of [
+    ['short', { showAutomaticProfilePicker: true }, 45, ''],
+    ['video', { showAutomaticProfilePicker: true }, 3600, "location.hash='#/watch?v=abc';scenes.paused()"],
+    ['off', { showAutomaticProfilePicker: false }, 3600, ''],
+  ]) {
+    const { page, state } = await returning(config, seconds, before);
+    report.whosWatching[name] = state;
+    assert.equal(state.asking, false, `${name}: nobody is asked`);
+    assert.equal(state.restarted, false, `${name}: the page is exactly the one that was left`);
+    await page.close();
+  }
 
   report.glass = await glass(bundle, 'after', { liquidGlass: true, liquidGlassClarity: 'frosted', liquidGlassBlur: false });
   assert.equal(report.glass.searchBlur, 'none');

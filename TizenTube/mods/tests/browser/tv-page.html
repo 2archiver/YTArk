@@ -184,5 +184,19 @@ window.moveFocus = async (selector, steps, gap) => {
 };
 
 drawGuide(false);
-if (window.__picker) { el('ytlr-account-selector', '', "Who's watching?", container); } else loadHome();
+/** YouTube TV asks at startup when this scheduled prompt was last fired long ago. */
+const pickerDue = () => {
+  if (!window.__scheduled) return false;
+  try { return Object.values(JSON.parse(localStorage['yt.leanback.default::recurring_actions']).data.data).some(item => item.lastFired === 0); } catch (_) { return false; }
+};
+if (window.__picker || pickerDue()) {
+  document.body.className = 'WEB_PAGE_TYPE_ACCOUNT_SELECTOR';
+  el('ytlr-account-selector', '', "Who's watching?", container);
+  // It notes when it asked a moment later, over whatever YTArk wrote on arrival.
+  if (window.__scheduled) setTimeout(() => {
+    const key = 'yt.leanback.default::recurring_actions'; const stored = JSON.parse(localStorage[key]);
+    for (const item of Object.values(stored.data.data)) item.lastFired = Date.now();
+    localStorage[key] = JSON.stringify(stored);
+  }, 900);
+} else loadHome();
 </script></body></html>

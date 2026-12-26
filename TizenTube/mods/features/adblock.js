@@ -348,7 +348,7 @@ JSON.parse = function () {
 
 JSON.stringify = function (value, replacer, space) {
   if (configRead('enableAdBlock') && value?.playbackContext?.contentPlaybackContext) {
-    const copiedValue = JSON.parse(origStringify(value));
+    const copiedValue = copyData(value);
     if (!copiedValue.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd) {
       copiedValue.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd = true;
       return origStringify.call(this, copiedValue, replacer, space);

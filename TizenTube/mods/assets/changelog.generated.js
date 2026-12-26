@@ -4,20 +4,95 @@ export const YTARK_CHANGELOG = {
   "schema": 1,
   "source": "CHANGELOG.md",
   "summaryFallback": "No short highlights available for this version.",
-  "sourceSha256": "36f197cfd87836555bc50bb0775aba0bac53aecb5cfc2531b3be67ad8acd8a8e",
+  "sourceSha256": "d002c4292c75a0e005bdc5f854170cd655797b0ccf6531de9f2f840b73ef81bb",
   "entries": [
     {
-      "version": "5.0.0",
-      "display": "5.0",
+      "version": "5.1.0",
+      "display": "5.1",
       "status": "unreleased",
       "date": null,
       "publishedAt": null,
+      "tag": "v5.1.0",
+      "versionCode": 5010000,
+      "scriptTag": "s55",
+      "title": "YTArk 5.1",
+      "releaseUrl": null,
+      "facts": "Not yet published. Candidate tag v5.1.0 · versionCode 5010000 · userscript s55 · TizenTubeCobalt v2.0.3.",
+      "summary": "Liquid Glass and OLED Black work again, and YTArk starts faster.",
+      "sections": [
+        {
+          "heading": "Added",
+          "items": [
+            "Who's watching asks again after a minute away. Leaving with the Home button does not close the app, and YouTube TV only asks who is watching while it starts, so coming back hours later still opened on the last person's Home. With Who's watching on, coming back after a minute or more now starts YTArk on Who's watching, as a fresh launch does.",
+            "– A video you left open stays open, however long you were away. So do Shorts and the mini player.",
+            "– A cast, a link or a recommendation from the Google TV home screen opens what it should, without the question.",
+            "– Time in YTArk's own Updates screen does not count as being away.",
+            "– With Who's watching off, nothing changes."
+          ]
+        },
+        {
+          "heading": "Fixed",
+          "items": [
+            "Both themes show again. On a real TV neither switch in 5.0 changed anything. YTArk's stylesheet was in the page, but the page ignored it. Up to 4.7 YTArk also painted each surface itself, which hid the problem; 5.0 stopped doing that.",
+            "– YTArk now checks that the page really uses its styles, and if not, attaches them in a way that does not depend on the page accepting a new style element. If that is refused too, it paints the main surfaces directly, as 4.7 did.",
+            "– \"Remove player dimming\" and \"Hide channel watermark\" use the same stylesheet, so they benefit as well.",
+            "– OLED Black also covers browse pages YouTube labels differently from Home, as 4.7 did.",
+            "– The Appearance status page now says whether the styles are applied, and how.",
+            "Who's watching shows after a force stop. YTArk marked the question as due when you left the app. The system saves an app's data just before that moment, so stopping YTArk soon after could lose the mark, and the next launch opened straight on Home. The mark is now set while YTArk is in use. If a launch still skips the question, YTArk starts the page once more and asks.",
+            "– \"Launch to\" no longer opens over Who's watching. The page you chose waits until a profile is picked, and picking one no longer cancels it.",
+            "– The update notice waits for a profile too, instead of appearing on top of the question."
+          ]
+        },
+        {
+          "heading": "Changed",
+          "items": [
+            "The TV now keeps YTArk's script. The app asked for the script under a new address every time, so each launch downloaded and compiled all of it again before YTArk could do anything. It now keeps its copy until an update brings a new one.",
+            "Faster startup is the normal start. It is switched on once with this update, also if it was off, and you can still switch it off. It skips a fixed quarter-second wait and leaves optional sidebar work until after the start. A launch that goes slowly still falls back to the careful way.",
+            "The startup summary in Diagnostics shows more: how long YouTube's page was loading before YTArk could run, and whether YTArk's script was downloaded or came from the TV. The two existing timings are measured as before, so they can be compared with 5.0.",
+            "A larger app icon and TV banner. The logo sat on a small white tile of its own, which showed as an outline inside the real icon. The same logo now stands on a background that fills the whole icon, about 20 to 25 percent larger.",
+            "Less work when the first video starts. While waiting for YouTube's player buttons to load, YTArk searched the source of YouTube's whole app four times a second. Each part is now searched once, and not at all with Patch Video Player UI off.",
+            "Less work while a video plays. With SponsorBlock segments, YTArk measured the progress bar and wrote to the system log several times a second. The bar is now measured only while it is on screen, and the repeated log lines are gone.",
+            "Small savings elsewhere. The mini player button shares the page watcher other features already use, and auto frame rate no longer polls for the player twice a second."
+          ]
+        },
+        {
+          "heading": "Removed",
+          "items": [
+            "The on-screen clock and its four settings under Appearance. If it was on, it is gone after the update; nothing else in your settings changes."
+          ]
+        },
+        {
+          "heading": "Validation",
+          "items": [
+            "Unit tests cover a force stop with no warning, the minute, repeated short trips, videos, Shorts, the mini player, casts and links, the Updates screen, a clock that jumps back, and the setting being off.",
+            "The built script runs in desktop Chrome against the stand-in TV page. New: the page refuses styles that are not its own, as the TV does. Both themes show there, also with every kind of stylesheet refused; the same check on the 5.0 script shows neither.",
+            "On the same page, five launches fetched the script five times with the old address and once with the new one, and a launch that skipped Who's watching asks after all.",
+            "On the same page, 61 seconds away from Home brings Who's watching back, and 45 seconds away, an hour away from an open video, and the setting being off leave the page untouched.",
+            "When the page is told that it was left and reopened was read from the source of the TizenTubeCobalt v2.0.3 base."
+          ]
+        },
+        {
+          "heading": "Known limitations",
+          "items": [
+            "Physical-TV checks of 5.1 are NOT RUN: the two themes, launch time, a launch after a force stop, coming back from the Home button and from standby, and a cast to an app in the background.",
+            "If Android closes YTArk while you are away, a video you left cannot be kept. YTArk then starts fresh, on Who's watching.",
+            "Google does not document after how long its own app asks again. One minute is YTArk's choice."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "5.0.0",
+      "display": "5.0",
+      "status": "published",
+      "date": "2026-12-22",
+      "publishedAt": "2026-12-22T20:35Z",
       "tag": "v5.0.0",
       "versionCode": 5000000,
       "scriptTag": "s54",
       "title": "YTArk 5.0",
-      "releaseUrl": null,
-      "facts": "Not yet published. Candidate tag v5.0.0 · versionCode 5000000 · userscript s54 · TizenTubeCobalt v2.0.3.",
+      "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v5.0.0",
+      "facts": "Published 2026-12-22 20:35 UTC as YTArk 5.0 · tag v5.0.0 · versionCode 5000000 · userscript s54 · TizenTubeCobalt v2.0.3.",
       "summary": "Home without the sponsored banner, and one faster Liquid Glass.",
       "sections": [
         {
