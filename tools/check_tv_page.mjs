@@ -84,7 +84,7 @@ const send = (method, params = {}, sessionId) => new Promise((resolve, reject) =
 });
 
 /** YouTube's own schedule for Who's watching, asked `ago` ms ago. Written once per tab, so a reload finds what YTArk left there. */
-const schedule = ago => `if(!sessionStorage.scheduled){sessionStorage.scheduled='1';localStorage['yt.leanback.default::recurring_actions']=JSON.stringify({data:{data:{whos_watching_fullscreen_zero_accounts:{lastFired:Date.now()-${ago}}}}});localStorage.removeItem('ytark-automatic-profile-picker-state-v1');}`;
+const schedule = ago => `if(!sessionStorage.scheduled){sessionStorage.scheduled='1';localStorage['yt.leanback.default::recurring_actions']=JSON.stringify({data:{data:{whos_watching_fullscreen_zero_accounts:{lastFired:Date.now()-(${ago})}}}});localStorage.removeItem('ytark-automatic-profile-picker-state-v1');}`;
 
 /** Open the page the way the TV does: Home first, userscript on load. */
 async function open({ script, config = {}, hero = 'none', picker = false, scheduled = false, policy = '', before = '', wait = 2500 }) {
