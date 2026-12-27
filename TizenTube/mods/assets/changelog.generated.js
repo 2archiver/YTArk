@@ -3,7 +3,7 @@
 export const YTARK_CHANGELOG = {
   "schema": 2,
   "source": "CHANGELOG.md",
-  "sourceSha256": "bafb32b3eb4f31ac6f74c8256039b0ede0cab207dce8ced76f7665ae0a734a1d",
+  "sourceSha256": "a13b0297e07caeffdb474392e358de02c963df2006b0f4f02f93d34a443b454c",
   "entries": [
     {
       "version": "5.1.1",
@@ -22,7 +22,7 @@ export const YTARK_CHANGELOG = {
       "display": "5.1",
       "date": "2026-12-27",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v5.1.0",
-      "summary": "Themes work again, and YTArk starts faster.",
+      "summary": "Themes work again, faster start.",
       "changes": [
         "Liquid Glass and OLED Black work again",
         "Who's watching asks after a minute away",
@@ -36,7 +36,7 @@ export const YTARK_CHANGELOG = {
       "display": "5.0",
       "date": "2026-12-22",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v5.0.0",
-      "summary": "No banner ad on Home, lighter Liquid Glass.",
+      "summary": "No banner ad on Home, lighter glass.",
       "changes": [
         "The sponsored banner on Home is gone",
         "More kinds of ads are blocked everywhere",
@@ -50,7 +50,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.7",
       "date": "2026-12-18",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.7.0",
-      "summary": "Home ads blocked as you scroll, plus fixes.",
+      "summary": "Home ads stay blocked, plus fixes.",
       "changes": [
         "Home ads stay blocked as you scroll",
         "No more empty rows where ads used to be",
@@ -63,7 +63,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.6.1",
       "date": "2026-12-12",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.6.1",
-      "summary": "Clearer Liquid Glass and a joined player bar.",
+      "summary": "Clearer glass, joined player bar.",
       "changes": [
         "The quality notice is see-through again",
         "Less lag with Liquid Glass on",
@@ -75,7 +75,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.6",
       "date": "2026-12-12",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.6.0",
-      "summary": "See-through Liquid Glass with new effects.",
+      "summary": "See-through Liquid Glass.",
       "changes": [
         "Player menus are see-through again",
         "A glass highlight glides to what you select",
@@ -101,7 +101,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.4.3",
       "date": "2026-11-03",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.4.3",
-      "summary": "Clearer glass that goes easier on playback.",
+      "summary": "Clearer glass, lighter playback.",
       "changes": [
         "Clearer Liquid Glass that stays in its menu",
         "OLED Black clears leftover sidebar shading",
@@ -113,7 +113,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.4.2",
       "date": "2026-11-03",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.4.2",
-      "summary": "Themes that cover more of the screen.",
+      "summary": "Themes cover more of the screen.",
       "changes": [
         "Themes follow YouTube's current TV layout",
         "Liquid Glass on the sidebar and search bar",
@@ -136,7 +136,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.4",
       "date": "2026-11-03",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.4.0",
-      "summary": "OLED Black, Liquid Glass and auto captions.",
+      "summary": "OLED Black and Liquid Glass.",
       "changes": [
         "New OLED Black theme",
         "New Liquid Glass look for menus and notices",
@@ -163,7 +163,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.2",
       "date": "2026-10-21",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.2.0",
-      "summary": "Original artwork and better Google TV icons.",
+      "summary": "Original artwork, better icons.",
       "changes": [
         "The app icon uses the original artwork",
         "Icons fit better in Google TV menus",
@@ -175,7 +175,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.1",
       "date": "2026-10-21",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.1.0",
-      "summary": "More reliable updates and a lighter start.",
+      "summary": "Reliable updates, lighter start.",
       "changes": [
         "No more false storage errors when updating",
         "No extra reload when YTArk opens on Home",
@@ -188,7 +188,7 @@ export const YTARK_CHANGELOG = {
       "display": "4.0",
       "date": "2026-10-20",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v4.0.0",
-      "summary": "Browsing no longer changes what's playing.",
+      "summary": "Browsing won't change your video.",
       "changes": [
         "Scrolling over a video no longer starts it",
         "DeArrow titles stay on the right video",
@@ -215,7 +215,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.8",
       "date": "2026-10-19",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.8.0",
-      "summary": "Clearer update errors and one app file.",
+      "summary": "Clearer update errors, one app file.",
       "changes": [
         "Update errors say what went wrong",
         "Each release has one app file to install",
@@ -227,7 +227,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.7",
       "date": "2026-10-17",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.7.0",
-      "summary": "Settings open only when you choose them.",
+      "summary": "Settings only open when you ask.",
       "changes": [
         "Scrolling past Settings no longer opens it",
         "The remote stays in the open settings panel",
@@ -240,7 +240,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.6",
       "date": "2026-10-16",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.6.0",
-      "summary": "Optional diagnostics and a safer start.",
+      "summary": "Optional diagnostics, safer start.",
       "changes": [
         "New diagnostics, off unless you turn them on",
         "Reports can be read with the remote",
@@ -252,7 +252,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.5.2",
       "date": "2026-10-16",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.5.2",
-      "summary": "Fixes for install permission and startup.",
+      "summary": "Install permission and start fixes.",
       "changes": [
         "Your chosen startup page is no longer lost",
         "Only one Android settings screen at a time",
@@ -265,7 +265,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.5.1",
       "date": "2026-10-16",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.5.1",
-      "summary": "Clearer messages about install permission.",
+      "summary": "Clearer install permission messages.",
       "changes": [
         "Updates says why Android won't allow installs",
         "Experimental faster startup waits less"
@@ -288,7 +288,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.4",
       "date": "2026-10-15",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.4.0",
-      "summary": "Cleaner settings and clearer update checks.",
+      "summary": "Cleaner settings, clearer updates.",
       "changes": [
         "A cleaner About page and settings",
         "Updates asks for install permission up front",
@@ -312,7 +312,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.2",
       "date": "2026-10-14",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.2.0",
-      "summary": "An Updates screen that looks like YouTube.",
+      "summary": "Updates looks more like YouTube.",
       "changes": [
         "The Updates screen matches YouTube's look",
         "The changelog is back in About YTArk",
@@ -324,7 +324,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.1",
       "date": "2026-10-14",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.1.0",
-      "summary": "A new updater and a faster startup option.",
+      "summary": "New updater, faster start option.",
       "changes": [
         "Updates opens straight from Settings",
         "Automatic checks, hourly or every 3 hours",
@@ -337,7 +337,7 @@ export const YTARK_CHANGELOG = {
       "display": "3.0",
       "date": "2026-10-14",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v3.0.0",
-      "summary": "Settings search and Cache & Storage removed.",
+      "summary": "Fewer extra settings.",
       "changes": [
         "Removed settings search",
         "Removed Cache & Storage",
@@ -349,7 +349,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.9",
       "date": "2026-10-14",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.9.0",
-      "summary": "Safer update installs, plus settings fixes.",
+      "summary": "Safer updates, settings fixes.",
       "changes": [
         "YTArk checks that an update was installed",
         "Failed updates say which step went wrong",
@@ -361,7 +361,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.8",
       "date": "2026-10-13",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.8.0",
-      "summary": "Hourly updates and playback recovery.",
+      "summary": "Hourly updates, playback recovery.",
       "changes": [
         "YTArk checks for updates every hour",
         "New option to restart a stuck video",
@@ -373,7 +373,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.7",
       "date": "2026-10-13",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.7.0",
-      "summary": "TV keyboard search and a simpler About page.",
+      "summary": "TV keyboard search, simpler About.",
       "changes": [
         "Search YTArk Settings with the TV keyboard",
         "A simpler About page",
@@ -410,7 +410,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.4",
       "date": "2026-10-11",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.4.0",
-      "summary": "A safer updater and tidier settings.",
+      "summary": "Safer updater, tidier settings.",
       "changes": [
         "Settings are grouped by topic",
         "YTArk Settings has its own sidebar entry",
@@ -422,7 +422,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.3",
       "date": "2026-10-11",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.3.0",
-      "summary": "OLED Black, clean player, settings search.",
+      "summary": "OLED Black and settings search.",
       "changes": [
         "New OLED Black theme",
         "Hide the channel watermark and player dimming",
@@ -470,7 +470,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.1",
       "date": "2026-10-10",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.1.0",
-      "summary": "The YTArk name, artwork and updater.",
+      "summary": "YTArk name, artwork and updater.",
       "changes": [
         "YTArk name and app artwork",
         "Simpler version numbers",
@@ -482,7 +482,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.0.4-ytark.17",
       "date": "2026-10-09",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.0.4-ytark.17",
-      "summary": "App artwork and better privacy.",
+      "summary": "Artwork and better privacy.",
       "changes": [
         "YTArk artwork on the TV home screen",
         "Privacy improvements"
@@ -493,7 +493,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.0.4-ytark.16",
       "date": "2026-10-09",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.0.4-ytark.16",
-      "summary": "More controls, and two app versions.",
+      "summary": "More controls, two versions.",
       "changes": [
         "App files for both ARMv7 and ARM64 TVs",
         "More YTArk controls"
@@ -504,7 +504,7 @@ export const YTARK_CHANGELOG = {
       "display": "2.0.3-ytark.15",
       "date": "2026-10-09",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v2.0.3-ytark.15",
-      "summary": "First release under the YTArk name.",
+      "summary": "The first YTArk.",
       "changes": [
         "The app is now called YTArk"
       ]

@@ -284,6 +284,7 @@ try {
     assert.ok(shown.entry.rows.length >= 1 && shown.entry.rows.length <= 5, `${version}: a few changes`);
     for (const row of shown.entry.rows) assert.equal(row.lines, 1, `${version}: "${row.text}" fits on one line`);
     assert.ok(shown.list.rows.length > 40);
+    for (const row of shown.list.rows.filter(({ text }) => /^\d+\.\d+(?:\.\d+)? —/.test(text))) assert.ok(row.lines <= 2, `"${row.text}" is one line and its date`);
     assert.doesNotMatch(JSON.stringify(shown), /not (?:yet )?(?:published|released)|unreleased|unpublished|candidate|this build/i);
   }
   if (baseline) report.changelog.before = await changelog(baseline, 'before', '5.1.0', '5.1.0');

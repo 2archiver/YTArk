@@ -18,7 +18,7 @@ Conventions:
   reader shows it as `<version> — <summary>` (for example
   "2.6 — Added Full Auto Updating").
 - "In the app" lists what the app shows for that version: one to five changes,
-  each one plain line of at most 46 characters. Nothing else in this file is
+  each one plain line of at most 46 characters (36 for the summary). Nothing else in this file is
   shown in the app, so the other sections can be as technical as needed.
 - The newest version is headed "Latest" until its publication time is recorded
   here with the next version. The text is written before the release, so it
@@ -62,7 +62,7 @@ Short, easy to read changelogs.
 
 > Published 2026-12-27 00:38 UTC as [YTArk 5.1](https://github.com/2archiver/YTArk/releases/tag/v5.1.0) · tag `v5.1.0` · versionCode 5010000 · userscript `s55` · TizenTubeCobalt v2.0.3.
 
-Themes work again, and YTArk starts faster.
+Themes work again, faster start.
 
 ### In the app
 - Liquid Glass and OLED Black work again
@@ -118,7 +118,7 @@ Themes work again, and YTArk starts faster.
 
 > Published 2026-12-22 20:35 UTC as [YTArk 5.0](https://github.com/2archiver/YTArk/releases/tag/v5.0.0) · tag `v5.0.0` · versionCode 5000000 · userscript `s54` · TizenTubeCobalt v2.0.3.
 
-No banner ad on Home, lighter Liquid Glass.
+No banner ad on Home, lighter glass.
 
 ### In the app
 - The sponsored banner on Home is gone
@@ -160,7 +160,7 @@ No banner ad on Home, lighter Liquid Glass.
 
 > Published 2026-12-18 22:35 UTC as [YTArk 4.7](https://github.com/2archiver/YTArk/releases/tag/v4.7.0) · tag `v4.7.0` · versionCode 4070000 · userscript `s53` · TizenTubeCobalt v2.0.3.
 
-Home ads blocked as you scroll, plus fixes.
+Home ads stay blocked, plus fixes.
 
 ### In the app
 - Home ads stay blocked as you scroll
@@ -190,7 +190,7 @@ Home ads blocked as you scroll, plus fixes.
 
 > Published 2026-12-12 13:53 UTC as [YTArk 4.6.1](https://github.com/2archiver/YTArk/releases/tag/v4.6.1) · tag `v4.6.1` · versionCode 4060100 · userscript `s52` · TizenTubeCobalt v2.0.3.
 
-Clearer Liquid Glass and a joined player bar.
+Clearer glass, joined player bar.
 
 ### In the app
 - The quality notice is see-through again
@@ -219,7 +219,7 @@ Clearer Liquid Glass and a joined player bar.
 
 > Published 2026-12-12 12:35 UTC as [YTArk 4.6](https://github.com/2archiver/YTArk/releases/tag/v4.6.0) · tag `v4.6.0` · versionCode 4060000 · userscript `s51` · TizenTubeCobalt v2.0.3.
 
-See-through Liquid Glass with new effects.
+See-through Liquid Glass.
 
 ### In the app
 - Player menus are see-through again
@@ -288,7 +288,7 @@ Who's watching on every launch.
 
 > Published 2026-11-03 12:49 UTC as [YTArk 4.4.3](https://github.com/2archiver/YTArk/releases/tag/v4.4.3) · tag `v4.4.3` · versionCode 4040300 · userscript `s48` · TizenTubeCobalt v2.0.3.
 
-Clearer glass that goes easier on playback.
+Clearer glass, lighter playback.
 
 ### In the app
 - Clearer Liquid Glass that stays in its menu
@@ -311,7 +311,7 @@ Clearer glass that goes easier on playback.
 
 > Published 2026-11-03 11:47 UTC as [YTArk 4.4.2](https://github.com/2archiver/YTArk/releases/tag/v4.4.2) · tag `v4.4.2` · versionCode 4040200 · userscript `s47` · TizenTubeCobalt v2.0.3.
 
-Themes that cover more of the screen.
+Themes cover more of the screen.
 
 ### In the app
 - Themes follow YouTube's current TV layout
@@ -352,7 +352,7 @@ A fix for automatic captions.
 
 > Published 2026-11-03 10:48 UTC as [YTArk 4.4](https://github.com/2archiver/YTArk/releases/tag/v4.4.0) · tag `v4.4.0` · versionCode 4040000 · userscript `s45` · TizenTubeCobalt v2.0.3.
 
-OLED Black, Liquid Glass and auto captions.
+OLED Black and Liquid Glass.
 
 ### In the app
 - New OLED Black theme
@@ -408,7 +408,7 @@ Hide Search and Shorts separately.
 
 > Published 2026-10-21 22:35 UTC as [YTArk 4.2](https://github.com/2archiver/YTArk/releases/tag/v4.2.0) · tag `v4.2.0` · versionCode 4020000 · userscript `s43` · TizenTubeCobalt v2.0.3.
 
-Original artwork and better Google TV icons.
+Original artwork, better icons.
 
 ### In the app
 - The app icon uses the original artwork
@@ -432,7 +432,7 @@ Original artwork and better Google TV icons.
 
 > Published 2026-10-21 08:45 UTC as [YTArk 4.1](https://github.com/2archiver/YTArk/releases/tag/v4.1.0) · tag `v4.1.0` · versionCode 4010000 · userscript `s42` · TizenTubeCobalt v2.0.2.
 
-More reliable updates and a lighter start.
+Reliable updates, lighter start.
 
 ### In the app
 - No more false storage errors when updating
@@ -459,7 +459,7 @@ More reliable updates and a lighter start.
 
 > Published 2026-10-20 17:51 UTC as [YTArk 4.0](https://github.com/2archiver/YTArk/releases/tag/v4.0.0) · tag `v4.0.0` · versionCode 4000000 · userscript `s41` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Browsing no longer changes what's playing.
+Browsing won't change your video.
 
 ### In the app
 - Scrolling over a video no longer starts it
@@ -532,7 +532,7 @@ Reliable updates, simpler profiles.
 
 > Published 2026-10-19 02:38 UTC as [YTArk 3.8](https://github.com/2archiver/YTArk/releases/tag/v3.8.0) · tag `v3.8.0` · versionCode 3080000 · userscript `s39` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Clearer update errors and one app file.
+Clearer update errors, one app file.
 
 ### In the app
 - Update errors say what went wrong
@@ -563,7 +563,7 @@ Clearer update errors and one app file.
 
 > Published 2026-10-17 02:59 UTC as [YTArk 3.7](https://github.com/2archiver/YTArk/releases/tag/v3.7.0) · tag `v3.7.0` · versionCode 3070000 · userscript `s38` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Settings open only when you choose them.
+Settings only open when you ask.
 
 ### In the app
 - Scrolling past Settings no longer opens it
@@ -594,7 +594,7 @@ Settings open only when you choose them.
 
 > Published 2026-10-16 14:57 UTC as [YTArk 3.6](https://github.com/2archiver/YTArk/releases/tag/v3.6.0) · tag `v3.6.0` · versionCode 3060000 · userscript `s37` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Optional diagnostics and a safer start.
+Optional diagnostics, safer start.
 
 ### In the app
 - New diagnostics, off unless you turn them on
@@ -625,7 +625,7 @@ Optional diagnostics and a safer start.
 
 > Published 2026-10-16 09:07 UTC as [YTArk 3.5.2](https://github.com/2archiver/YTArk/releases/tag/v3.5.2) · tag `v3.5.2` · versionCode 3050200 · userscript `s36` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Fixes for install permission and startup.
+Install permission and start fixes.
 
 ### In the app
 - Your chosen startup page is no longer lost
@@ -660,7 +660,7 @@ Fixes for install permission and startup.
 
 > Published 2026-10-16 05:38 UTC as [YTArk 3.5.1](https://github.com/2archiver/YTArk/releases/tag/v3.5.1) · tag `v3.5.1` · versionCode 3050100 · userscript `s35` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Clearer messages about install permission.
+Clearer install permission messages.
 
 ### In the app
 - Updates says why Android won't allow installs
@@ -717,7 +717,7 @@ More private DeArrow titles.
 
 > Published 2026-10-15 08:34 UTC as [YTArk 3.4](https://github.com/2archiver/YTArk/releases/tag/v3.4.0) · tag `v3.4.0` · versionCode 3040000 · userscript `s33` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Cleaner settings and clearer update checks.
+Cleaner settings, clearer updates.
 
 ### In the app
 - A cleaner About page and settings
@@ -765,7 +765,7 @@ Updates recover from more errors.
 
 > Published 2026-10-14 17:34 UTC as [YTArk 3.2](https://github.com/2archiver/YTArk/releases/tag/v3.2.0) · tag `v3.2.0` · versionCode 3020000 · userscript `s31` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-An Updates screen that looks like YouTube.
+Updates looks more like YouTube.
 
 ### In the app
 - The Updates screen matches YouTube's look
@@ -785,7 +785,7 @@ An Updates screen that looks like YouTube.
 
 > Published 2026-10-14 11:46 UTC as [YTArk 3.1](https://github.com/2archiver/YTArk/releases/tag/v3.1.0) · tag `v3.1.0` · versionCode 3010000 · userscript `s30` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-A new updater and a faster startup option.
+New updater, faster start option.
 
 ### In the app
 - Updates opens straight from Settings
@@ -809,7 +809,7 @@ A new updater and a faster startup option.
 
 > Published 2026-10-14 10:17 UTC as [YTArk 3.0](https://github.com/2archiver/YTArk/releases/tag/v3.0.0) · tag `v3.0.0` · versionCode 3000000 · userscript `s29`
 
-Settings search and Cache & Storage removed.
+Fewer extra settings.
 
 ### In the app
 - Removed settings search
@@ -820,7 +820,7 @@ Settings search and Cache & Storage removed.
 
 > Published 2026-10-14 06:35 UTC as [YTArk 2.9](https://github.com/2archiver/YTArk/releases/tag/v2.9.0) · tag `v2.9.0` · versionCode 2090000 · userscript `s28` · one ARMv7 APK (armeabi-v7a) on TizenTubeCobalt v2.0.2. A direct, signed in-place update to published 2.8.0; package ID, signing identity and app data directory stay unchanged.
 
-Safer update installs, plus settings fixes.
+Safer updates, settings fixes.
 
 ### In the app
 - YTArk checks that an update was installed
@@ -831,7 +831,7 @@ Safer update installs, plus settings fixes.
 
 > Published 2026-10-13 11:13 UTC as [YTArk 2.8](https://github.com/2archiver/YTArk/releases/tag/v2.8.0) · tag `v2.8.0` · versionCode 2080000 · userscript `s27` · one ARMv7 APK
 
-Hourly updates and playback recovery.
+Hourly updates, playback recovery.
 
 ### In the app
 - YTArk checks for updates every hour
@@ -842,7 +842,7 @@ Hourly updates and playback recovery.
 
 > Published 2026-10-13 08:10 UTC as [YTArk 2.7](https://github.com/2archiver/YTArk/releases/tag/v2.7.0) · tag `v2.7.0` · versionCode 2070000 · userscript `s26` · one ARMv7 APK
 
-TV keyboard search and a simpler About page.
+TV keyboard search, simpler About.
 
 ### In the app
 - Search YTArk Settings with the TV keyboard
@@ -876,7 +876,7 @@ Settings cleanup and fixes.
 
 > Published 2026-10-11 20:38 UTC as [YTArk 2.4](https://github.com/2archiver/YTArk/releases/tag/v2.4.0) · tag `v2.4.0` · versionCode 2040000 · userscript `s23` · one ARMv7 APK
 
-A safer updater and tidier settings.
+Safer updater, tidier settings.
 
 ### In the app
 - Settings are grouped by topic
@@ -887,7 +887,7 @@ A safer updater and tidier settings.
 
 > Published 2026-10-11 13:46 UTC as [YTArk 2.3](https://github.com/2archiver/YTArk/releases/tag/v2.3.0) · tag `v2.3.0` · versionCode 2030000 · userscript `s22` · one ARMv7 APK
 
-OLED Black, clean player, settings search.
+OLED Black and settings search.
 
 ### In the app
 - New OLED Black theme
@@ -931,7 +931,7 @@ Premium logo and updater fixes.
 
 > Published 2026-10-10 06:03 UTC as [YTArk 2.1](https://github.com/2archiver/YTArk/releases/tag/v2.1.0) · tag `v2.1.0` · versionCode 2010000 · userscript `s18` · ARMv7 and ARM64 APKs
 
-The YTArk name, artwork and updater.
+YTArk name, artwork and updater.
 
 ### In the app
 - YTArk name and app artwork
@@ -942,7 +942,7 @@ The YTArk name, artwork and updater.
 
 > Published 2026-10-09 19:40 UTC as [YTArk](https://github.com/2archiver/YTArk/releases/tag/v2.0.4-ytark.17) · tag `v2.0.4-ytark.17` · versionCode 20017 · userscript `s17` · ARMv7 and ARM64 APKs
 
-App artwork and better privacy.
+Artwork and better privacy.
 
 ### In the app
 - YTArk artwork on the TV home screen
@@ -952,7 +952,7 @@ App artwork and better privacy.
 
 > Published 2026-10-09 17:57 UTC as [YTArk](https://github.com/2archiver/YTArk/releases/tag/v2.0.4-ytark.16) · tag `v2.0.4-ytark.16` · versionCode 20016 · userscript `s16` · ARMv7 and ARM64 APKs
 
-More controls, and two app versions.
+More controls, two versions.
 
 ### In the app
 - App files for both ARMv7 and ARM64 TVs
@@ -962,7 +962,7 @@ More controls, and two app versions.
 
 > Published 2026-10-09 11:19 UTC as [YTArk](https://github.com/2archiver/YTArk/releases/tag/v2.0.3-ytark.15) · tag `v2.0.3-ytark.15` · versionCode 20015 · userscript `s15` · one ARM64 APK
 
-First release under the YTArk name.
+The first YTArk.
 
 ### In the app
 - The app is now called YTArk

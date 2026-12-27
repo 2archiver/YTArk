@@ -222,6 +222,7 @@ class RepositoryChangelogTests(unittest.TestCase):
         for entry in entries:
             self.assertEqual(set(entry), {"version", "display", "date", "releaseUrl", "summary", "changes"})
             self.assertIn(len(entry["changes"]), range(1, 6), entry["version"])
+            self.assertLessEqual(len(entry["summary"]), 36, entry["version"])
             for text in (entry["summary"], *entry["changes"]):
                 self.assertLessEqual(len(text), 46, text)
                 self.assertNotRegex(text, r"[<>`*\n]")

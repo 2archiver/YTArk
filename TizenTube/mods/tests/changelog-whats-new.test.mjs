@@ -56,6 +56,7 @@ describe('bundled changelog data', () => {
     for (const entry of entries) {
       assert.deepEqual(Object.keys(entry).sort(), ['changes', 'date', 'display', 'releaseUrl', 'summary', 'version'], 'nothing technical is shipped');
       assert.ok(entry.changes.length >= 1 && entry.changes.length <= 5, entry.version);
+      assert.ok(entry.summary.length <= 36, entry.version);
       for (const text of [entry.summary, ...entry.changes]) assert.ok(text && text.length <= 46 && !text.includes('\n'), `${entry.version}: ${text}`);
     }
     assert.equal(entries.some(entry => /probe/.test(entry.version)), false, 'drafts are not versions');

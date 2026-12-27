@@ -57,6 +57,7 @@ IN_APP = "In the app"
 MAX_IN_APP_ITEMS = 5
 MAX_IN_APP_LENGTH = 46  # one line in the TV panel, as wide as the check in check_tv_page.mjs
 RELEASE_PAGE = "https://github.com/2archiver/YTArk/releases/tag/"
+MAX_SUMMARY_LENGTH = 36  # behind the version number in the list
 # Wrong in the app the moment the release is out, or words for developers.
 NOT_FOR_THE_APP = re.compile(
     r"unreleased|unpublished|unverified|candidate|\bdraft|pre-?release|versioncode|userscript"
@@ -314,9 +315,10 @@ def validate_in_app(entry: dict) -> None:
         raise ChangelogError(f"{version}: needs a summary line and one to {MAX_IN_APP_ITEMS} '{IN_APP}' changes")
     if any(item["nested"] for section in entry["sections"] if section["heading"] == IN_APP for item in section["items"]):
         raise ChangelogError(f"{version}: '{IN_APP}' changes are single lines without sub-items")
-    for text in [plain_text(entry["summary"]), *items]:
-        if len(text) > MAX_IN_APP_LENGTH:
-            raise ChangelogError(f"{version}: longer than one line in the app ({len(text)}/{MAX_IN_APP_LENGTH}): {text}")
+    for index, text in enumerate([plain_text(entry["summary"]), *items]):
+        limit = MAX_IN_APP_LENGTH if index else MAX_SUMMARY_LENGTH
+        if len(text) > limit:
+            raise ChangelogError(f"{version}: longer than one line in the app ({len(text)}/{limit}): {text}")
         if NOT_FOR_THE_APP.search(text):
             raise ChangelogError(f"{version}: the app keeps this text after the release, so it cannot say: {text}")
 
