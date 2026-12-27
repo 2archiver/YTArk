@@ -296,21 +296,28 @@ export function validateReleasePayload(payload, { installedVersion, architecture
   };
 }
 
+/**
+ * What an available update changes: the summary and the list at the top of its
+ * release page, one per line. The download, engine and licence paragraphs that
+ * follow are not for the TV.
+ */
 export function cleanNotes(body) {
-  const lines = String(body || '').replace(/\r/g, '').split('\n');
-  const kept = [];
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) {
-      if (kept.length) kept.push('');
-      continue;
-    }
-    if (/version\s*code/i.test(line)) continue;
-    if (/^#{1,6}\s*$/.test(line)) continue;
-    kept.push(line.replace(/^#{1,6}\s*/, '').replace(/\*\*/g, ''));
-    if (kept.join('\n').length > 1200) break;
+  const lines = String(body || '').replace(/\r/g, '').split('\n').map(line => line.trim())
+    .filter(line => line && !/version\s*code/i.test(line) && !/^#{1,6}\s*$/.test(line) && !/^(?:#+\s*)?YTArk [\w.-]+$/.test(line));
+  const plain = line => {
+    const text = (/^[-*]\s+\*\*(.+?)\*\*/.exec(line) || [])[1] || line.replace(/^#{1,6}\s*|^[-*]\s+/, '');
+    const clean = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/<[^>]*>|[*`<>]/g, '').trim();
+    return clean.length > 90 ? `${clean.slice(0, 90).replace(/\s+\S*$/, '')}…` : clean;
+  };
+  const isChange = line => /^[-*]\s+/.test(line);
+  const first = lines.findIndex(isChange);
+  if (first === -1) return lines.slice(0, 1).map(plain).join('\n');
+  const changes = [];
+  for (const line of lines.slice(first)) {
+    if (!isChange(line) || changes.length === 5) break;
+    changes.push(`• ${plain(line)}`);
   }
-  return kept.join('\n').trim();
+  return [...lines.slice(0, Math.min(first, 1)).map(plain), ...changes].filter(Boolean).join('\n');
 }
 
 export function formatBytes(bytes) {

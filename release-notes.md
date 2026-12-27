@@ -1,5 +1,5 @@
-Liquid Glass and OLED Black work again, and YTArk starts faster.
+Short, easy to read changelogs.
 
-- Both themes show again.
-- Who's watching shows after a force stop.
-- The TV now keeps YTArk's script.
+- Every version now shows just a few short lines
+- The wrong label on released versions is gone
+- Notes for an available update are just as short

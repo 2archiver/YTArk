@@ -3,8 +3,9 @@
  *
  * Reads the bundled history generated from CHANGELOG.md (works offline), shows
  * it newest first with an installed-version indicator, and renders each
- * version as plain text in a D-pad scrollable pane. No remote HTML is ever
- * loaded or executed: every string is reduced to plain text before display.
+ * version as a few one-line changes in a D-pad scrollable pane. No remote HTML
+ * is ever loaded or executed: every string is reduced to plain text before
+ * display. A bundled version is a released version: nothing here says otherwise.
  * Official release pages are offered with the existing TV QR pattern.
  */
 
@@ -18,7 +19,7 @@ import { installedVersion, normalizeVersion, whatsNewState } from '../features/w
 import { tx } from '../translations/text.js';
 
 const MAX_ITEM_LENGTH = 1200;
-const MAX_MESSAGE_LENGTH = 900;
+const MAX_LINE_LENGTH = 90;
 const RELEASES_LATEST = 'https://github.com/2archiver/YTArk/releases/latest';
 
 export const CHANGELOG_MODAL_ID = 'ytark-changelog';
@@ -39,12 +40,7 @@ export function sanitizeText(value, limit = MAX_ITEM_LENGTH) {
 
 export function changelogEntries(changelog = YTARK_CHANGELOG) {
   const entries = changelog && Array.isArray(changelog.entries) ? changelog.entries : [];
-  return entries.filter(entry => entry && typeof entry.version === 'string' && Array.isArray(entry.sections));
-}
-
-export function changelogNotes(changelog = YTARK_CHANGELOG) {
-  const notes = changelog && Array.isArray(changelog.notes) ? changelog.notes : [];
-  return notes.filter(note => note && typeof note.title === 'string' && Array.isArray(note.items));
+  return entries.filter(entry => entry && typeof entry.version === 'string' && Array.isArray(entry.changes));
 }
 
 export function formatDate(iso) {
@@ -64,56 +60,21 @@ export function isInstalledEntry(entry, installed = installedVersion()) {
   return !!installed && normalizeVersion(entry && entry.version) === normalizeVersion(installed);
 }
 
-/** Short status for a version row: installed, published date or unpublished. */
+/** Short status for a version: installed, and the release date once it is recorded. */
 export function entryStatus(entry, installed = installedVersion()) {
-  const parts = [];
-  if (isInstalledEntry(entry, installed)) parts.push(tx('ytark.changelog.installed', 'Installed'));
-  if (entry.status === 'published') {
-    parts.push(tx('ytark.changelog.published', 'Published {{date}}', { date: formatDate(entry.date) }));
-  } else if (isInstalledEntry(entry, installed)) {
-    parts.push(tx('ytark.changelog.thisBuild', 'this build'));
-  } else {
-    parts.push(tx('ytark.changelog.unreleased', 'Not yet published'));
-  }
-  return parts.join(' · ');
+  return [
+    isInstalledEntry(entry, installed) ? tx('ytark.changelog.installed', 'Installed') : '',
+    formatDate(entry.date),
+  ].filter(Boolean).join(' · ');
 }
 
-function chunkLines(heading, items) {
-  const messages = [];
-  let current = heading;
-  for (const raw of items) {
-    const item = sanitizeText(raw);
-    if (!item) continue;
-    const line = item.startsWith('– ') ? `   ${item}` : `• ${item}`;
-    if (current.length + line.length + 1 > MAX_MESSAGE_LENGTH && current !== heading) {
-      messages.push(current);
-      current = `${heading} ${tx('ytark.changelog.continued', '(continued)')}`;
-    }
-    current += `\n${line}`;
-  }
-  if (current !== heading) messages.push(current);
-  return messages;
-}
-
-/** Plain-text messages for one version, in reading order. */
-export function versionMessages(entry, installed = installedVersion()) {
-  const messages = [];
-  const facts = sanitizeText(entry.facts || '');
-  const status = entryStatus(entry, installed);
-  messages.push([status, facts].filter(Boolean).join('\n'));
-  if (entry.summary) messages.push(headlineFor(entry));
-  for (const section of entry.sections) {
-    const heading = sanitizeText(section.heading, 80);
-    messages.push(...chunkLines(heading, section.items || []));
-  }
-  if (entry.releaseUrl) {
-    messages.push(tx('ytark.changelog.releasePage', 'Release page: {{url}}', { url: sanitizeText(entry.releaseUrl, 200) }));
-  }
-  return messages.filter(Boolean);
+/** One row per change, so no row depends on how the TV breaks a longer text. */
+export function versionLines(entry) {
+  return entry.changes.map(change => sanitizeText(change, MAX_LINE_LENGTH)).filter(Boolean).map(change => `• ${change}`);
 }
 
 export function releasePageFor(entry) {
-  return entry && entry.status === 'published' && typeof entry.releaseUrl === 'string'
+  return entry && typeof entry.releaseUrl === 'string'
     && entry.releaseUrl.startsWith('https://github.com/2archiver/YTArk/releases/tag/')
     ? entry.releaseUrl : RELEASES_LATEST;
 }
@@ -161,8 +122,8 @@ export function showChangelog({ update = false, focusVersion = '', settingsInput
     // never repeats its own notes as a second paragraph.
     rows.push(buttonItem(
       {
-        title: `${headlineFor(entry)}${installedRow ? `  ·  ${tx('ytark.changelog.installed', 'Installed')}` : ''}`,
-        subtitle: [entryStatus(entry, installed), entry.tag].filter(Boolean).join(' · '),
+        title: headlineFor(entry),
+        subtitle: entryStatus(entry, installed),
       },
       { icon: installedRow ? 'CHECK_CIRCLE_THICK' : 'INFO', secondaryIcon: 'CHEVRON_RIGHT' },
       [{ customAction: { action: 'YTARK_CHANGELOG_VERSION', parameters: { version: entry.version } } }],
@@ -172,14 +133,7 @@ export function showChangelog({ update = false, focusVersion = '', settingsInput
     }
     if (!focusVersion && !installed && index === 0) selectedIndex = rows.length - 1;
   });
-  changelogNotes().forEach((note, index) => {
-    rows.push(buttonItem(
-      { title: sanitizeText(note.title, 80), subtitle: sanitizeText(note.items[0] || '', 140) },
-      { icon: 'BOOKMARK_BORDER', secondaryIcon: 'CHEVRON_RIGHT' },
-      [{ customAction: { action: 'YTARK_CHANGELOG_NOTE', parameters: { index } } }],
-    ));
-  });
-  const qrTarget = findEntry(installed) || entries.find(entry => entry.status === 'published');
+  const qrTarget = findEntry(installed) || entries[0];
   rows.push(buttonItem(
     {
       title: tx('ytark.changelog.qrTitle', 'Official release page (QR code)'),
@@ -192,8 +146,8 @@ export function showChangelog({ update = false, focusVersion = '', settingsInput
     {
       title: tx('ytark.changelog.title', 'Changelog'),
       subtitle: installed
-        ? tx('ytark.changelog.subtitleInstalled', 'Every published YTArk version, newest first · installed {{version}}', { version: installed })
-        : tx('ytark.changelog.subtitle', 'Every published YTArk version, newest first'),
+        ? tx('ytark.changelog.subtitleInstalled', 'Newest first · You have {{version}}', { version: installed })
+        : tx('ytark.changelog.subtitle', 'Newest first'),
     },
     overlayPanelItemListRenderer(rows, selectedIndex),
     CHANGELOG_MODAL_ID,
@@ -202,32 +156,19 @@ export function showChangelog({ update = false, focusVersion = '', settingsInput
   );
 }
 
-/** One version as plain text in a scroll pane (D-pad up/down scrolls). */
+/** One version: its changes, one line each, in a scroll pane. */
 export function showChangelogVersion(version, { update = false } = {}) {
   const entry = findEntry(version);
   if (!entry) return showChangelog({ update: true, settingsInputOwner: changelogSettingsInputOwner });
   const installed = installedVersion();
   return showModal(
     {
-      title: sanitizeText(entry.title && entry.title !== 'YTArk' ? entry.title : `YTArk ${entry.display}`, 80),
-      subtitle: `${entry.version} · ${entryStatus(entry, installed)}`,
+      title: `YTArk ${entry.display}`,
+      subtitle: entryStatus(entry, installed),
     },
-    scrollPaneRenderer(versionMessages(entry, installed).map(text => overlayMessageRenderer(text))),
+    scrollPaneRenderer(versionLines(entry).map(text => overlayMessageRenderer(text))),
     CHANGELOG_VERSION_MODAL_ID,
     update,
-    { settingsInputOwner: changelogSettingsInputOwner },
-  );
-}
-
-export function showChangelogNote(index) {
-  const note = changelogNotes()[Number(index)];
-  if (!note) return null;
-  const items = note.items.map(item => `• ${sanitizeText(item)}`);
-  return showModal(
-    { title: sanitizeText(note.title, 80), subtitle: tx('ytark.changelog.title', 'Changelog') },
-    scrollPaneRenderer(items.map(text => overlayMessageRenderer(text))),
-    'ytark-changelog-note',
-    false,
     { settingsInputOwner: changelogSettingsInputOwner },
   );
 }

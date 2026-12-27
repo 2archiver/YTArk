@@ -436,7 +436,11 @@ describe('state -> status and actions', () => {
     assert.equal(formatBytes(512), '512 B');
     assert.equal(formatBytes(1024), '1.0 KB');
     assert.equal(formatBytes(168316114), '160.5 MB');
-    assert.equal(cleanNotes('# YTArk 2.1.1\n\n**Fix** the wordmark\nAndroid versionCode: 2010100\n'), 'YTArk 2.1.1\n\nFix the wordmark');
+    assert.equal(cleanNotes('# YTArk 2.1.1\n\n**Fix** the wordmark\nAndroid versionCode: 2010100\n'), 'Fix the wordmark');
+    // The page as tools/render_release_notes.sh writes it, and an older one with long items.
+    assert.equal(cleanNotes('YTArk 9.9\n\nOne short line.\n\n- First change\n- Second change\n\nARMv7 (armeabi-v7a) only: [APK](https://example.com).\n\nKnown limitations: TV unverified.\n'),
+      'One short line.\n• First change\n• Second change');
+    assert.equal(cleanNotes(`- **A headline.** ${'Detail '.repeat(60)}\n- **Another.** More`), '• A headline.\n• Another.');
   });
 });
 

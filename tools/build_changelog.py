@@ -20,12 +20,19 @@ Usage::
 Format (validated)::
 
     ## [2.2.0] — 2026-10-11            published version (UTC publication date)
-    ## [2.3.0] — Unreleased            changes not yet published (newest only)
+    ## [2.3.0] — Latest                publication time not recorded yet (newest only)
     > Published 2026-10-11 11:01 UTC as [YTArk 2.2](https://github.com/...) · tag `v2.2.0` · versionCode 2020000 · userscript `s21` · ARMv7 APK
-    Optional one-paragraph summary.
+    One short summary line.
+    ### In the app
+    - One to five plain, one-line changes: all the app shows for this version.
     ### Added | Changed | Fixed | Removed | Security | Defaults and migration | Known limitations | Validation | Notes
     - bullet (continuation lines indented by two spaces, one nested level)
     ## Any other title                 a note section (drafts, upstream attribution)
+
+The app is written before its own release exists, and it keeps the text it was
+built with. So nothing in it may say whether a version is out: ``validate``
+refuses such words in the summary and in "In the app", and ``bundle_model``
+hands the app no status, tag codes or technical sections at all.
 """
 
 from __future__ import annotations
@@ -45,8 +52,19 @@ NATIVE_OUTPUT = ROOT / "android-updater/src/main/kotlin/io/github/twoarchiver/yt
 SUMMARY_FALLBACK = "No short highlights available for this version."
 VERSION_FILE = ROOT / "release" / "version.properties"
 
-SCHEMA = 1
+SCHEMA = 2
+IN_APP = "In the app"
+MAX_IN_APP_ITEMS = 5
+MAX_IN_APP_LENGTH = 60  # one line in the TV panel
+RELEASE_PAGE = "https://github.com/2archiver/YTArk/releases/tag/"
+# Wrong in the app the moment the release is out, or words for developers.
+NOT_FOR_THE_APP = re.compile(
+    r"unreleased|unpublished|unverified|candidate|\bdraft|pre-?release|versioncode|userscript"
+    r"|\bnot (?:yet |been )*(?:released|published|tested|verified|run)\b",
+    re.I,
+)
 SECTION_ORDER = (
+    IN_APP,
     "Added",
     "Changed",
     "Defaults and migration",
@@ -59,7 +77,7 @@ SECTION_ORDER = (
 )
 VERSION_HEADER = re.compile(
     r"^##\s+\[(?P<version>\d+\.\d+\.\d+(?:-(?:ytark|personal)\.[1-9]\d*)?)\]\s*[—–-]\s*"
-    r"(?P<when>\d{4}-\d{2}-\d{2}|Unreleased)\s*$"
+    r"(?P<when>\d{4}-\d{2}-\d{2}|Latest)\s*$"
 )
 NOTE_HEADER = re.compile(r"^##\s+(?P<title>[^\[].*?)\s*$")
 SECTION_HEADER = re.compile(r"^###\s+(?P<title>.+?)\s*$")
@@ -175,8 +193,8 @@ def parse(text: str) -> dict:
                 "kind": "version",
                 "version": version,
                 "display": display_version(version),
-                "status": "unreleased" if when == "Unreleased" else "published",
-                "date": None if when == "Unreleased" else when,
+                "status": "latest" if when == "Latest" else "published",
+                "date": None if when == "Latest" else when,
                 "summary": "",
                 "sections": [],
                 "meta": {},
@@ -186,6 +204,8 @@ def parse(text: str) -> dict:
             section = None
             close_item_target()
             continue
+        if line.startswith("## ["):
+            raise ChangelogError(f"line {number}: a version heading is '## [x.y.z] — <date>' or '— Latest': {line}")
         note_match = NOTE_HEADER.match(line) if line.startswith("## ") else None
         if note_match:
             in_preamble = False
@@ -262,23 +282,13 @@ def validate(model: dict, configured_version: str | None = None) -> None:
             if "releaseUrl" not in meta:
                 raise ChangelogError(f"{version}: published entries must link their GitHub release")
         elif "publishedAt" in meta:
-            raise ChangelogError(f"{version}: an unreleased entry cannot carry a publication time")
-        # A version is either a full entry with sections or a one-line summary
-        # (the simplified, user-facing history for older releases). It may not
-        # be an empty heading.
-        if not entry["summary"] and not any(section["items"] for section in entry["sections"]):
-            raise ChangelogError(f"{version}: needs a summary line or a section with items")
+            raise ChangelogError(f"{version}: an entry with a publication time needs its date in the heading")
+        validate_in_app(entry)
     keys = [version_key(entry["version"]) for entry in entries]
     if keys != sorted(keys, reverse=True):
         raise ChangelogError("versions must be listed newest first")
-    unreleased = [entry for entry in entries if entry["status"] == "unreleased"]
-    if len(unreleased) > 1 or (unreleased and entries[0] is not unreleased[0]):
-        raise ChangelogError("only the newest entry may be Unreleased")
-    newest = entries[0]
-    if newest["status"] == "unreleased" and not any(section["items"] for section in newest["sections"]):
-        # The newest entry is the source of the GitHub release notes, so it
-        # keeps the real sectioned notes even though older versions are one-liners.
-        raise ChangelogError(f"{newest['version']}: the newest entry needs sections with items for the release notes")
+    if any(entry["status"] == "latest" for entry in entries[1:]):
+        raise ChangelogError("only the newest entry may be headed Latest")
     for entry in entries + model["notes"]:
         items = entry.get("items", []) + [item for section in entry.get("sections", []) for item in section["items"]]
         texts = [item["text"] for item in items] + [entry.get("summary", ""), entry.get("meta", {}).get("raw", "")]
@@ -291,6 +301,26 @@ def validate(model: dict, configured_version: str | None = None) -> None:
         raise ChangelogError(f"release/version.properties versionName {configured_version} has no CHANGELOG.md entry")
 
 
+def in_app_items(entry: dict) -> list[str]:
+    """The changes the app and the release page list for one version."""
+    section = next((part for part in entry["sections"] if part["heading"] == IN_APP), None)
+    return [plain_text(item["text"]) for item in section["items"]] if section else []
+
+
+def validate_in_app(entry: dict) -> None:
+    version = entry["version"]
+    items = in_app_items(entry)
+    if not entry["summary"] or not 1 <= len(items) <= MAX_IN_APP_ITEMS:
+        raise ChangelogError(f"{version}: needs a summary line and one to {MAX_IN_APP_ITEMS} '{IN_APP}' changes")
+    if any(item["nested"] for section in entry["sections"] if section["heading"] == IN_APP for item in section["items"]):
+        raise ChangelogError(f"{version}: '{IN_APP}' changes are single lines without sub-items")
+    for text in [plain_text(entry["summary"]), *items]:
+        if len(text) > MAX_IN_APP_LENGTH:
+            raise ChangelogError(f"{version}: longer than one line in the app ({len(text)}/{MAX_IN_APP_LENGTH}): {text}")
+        if NOT_FOR_THE_APP.search(text):
+            raise ChangelogError(f"{version}: the app keeps this text after the release, so it cannot say: {text}")
+
+
 def configured_version() -> str | None:
     if not VERSION_FILE.exists():
         return None
@@ -301,39 +331,22 @@ def configured_version() -> str | None:
 
 
 def bundle_model(model: dict, source_text: str) -> dict:
-    def section_out(section: dict) -> dict:
-        return {
-            "heading": section["heading"],
-            "items": [("– " if item["nested"] else "") + plain_text(item["text"]) for item in section["items"]],
-        }
-
+    """All the app gets: no technical sections, no metadata, no release state."""
     entries = []
     for entry in model["entries"]:
-        meta = entry["meta"]
         entries.append({
             "version": entry["version"],
             "display": entry["display"],
-            "status": entry["status"],
             "date": entry["date"],
-            "publishedAt": meta.get("publishedAt"),
-            "tag": meta.get("tag"),
-            "versionCode": meta.get("versionCode"),
-            "scriptTag": meta.get("scriptTag"),
-            "title": meta.get("title") or f"YTArk {entry['display']}",
-            "releaseUrl": meta.get("releaseUrl"),
-            "facts": plain_text(meta.get("raw", "")),
+            "releaseUrl": RELEASE_PAGE + entry["meta"]["tag"],
             "summary": short_summary(entry["summary"]),
-            "sections": [section_out(section) for section in entry["sections"]],
+            "changes": in_app_items(entry),
         })
-    notes = [{"title": note["title"], "items": [plain_text(item["text"]) for item in note["items"]]}
-             for note in model["notes"]]
     return {
         "schema": SCHEMA,
         "source": "CHANGELOG.md",
-        "summaryFallback": SUMMARY_FALLBACK,
         "sourceSha256": hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
         "entries": entries,
-        "notes": notes,
     }
 
 
@@ -357,9 +370,7 @@ def render_native(model: dict, source_text: str) -> str:
     details = []
     for entry in entries:
         summaries.append(f'        {quote(entry["version"])} to {quote(entry["summary"])}')
-        lines = [entry["summary"]]
-        for section in entry["sections"]:
-            lines += [section["heading"]] + ["• " + item for item in section["items"]]
+        lines = ["• " + change for change in entry["changes"]]
         details.append(f'        {quote(entry["version"])} to {quote(chr(10).join(lines))}')
     return (
         "// Generated by tools/build_changelog.py from CHANGELOG.md. Do not edit.\n"
@@ -378,30 +389,10 @@ def release_notes_section(model: dict, version: str) -> str:
     entry = next((item for item in model["entries"] if item["version"] == version), None)
     if entry is None:
         raise ChangelogError(f"CHANGELOG.md has no entry for {version}")
-    # Release pages are summaries, not copies of the technical changelog.
-    lines = [entry["summary"], ""] if entry["summary"] else []
-    bullets = []
-    priority = {"Fixed": 0, "Changed": 1, "Added": 2, "Removed": 3, "Security": 4}
-    for section in sorted(entry["sections"], key=lambda part: priority.get(part["heading"], 9)):
-        if section["heading"] not in ("Added", "Changed", "Fixed", "Removed", "Security"):
-            continue
-        for item in section["items"]:
-            if item["nested"]:
-                continue
-            text = item["text"]
-            headline = re.match(r"\*\*(.+?)\*\*", text)
-            sentence = headline.group(1) if headline else re.split(r"(?<=[.!?])\s+", text)[0]
-            # Never truncate a sentence into a misleading claim. Long technical
-            # items stay in CHANGELOG.md rather than the public release body.
-            if len(sentence.split()) <= 16 and sentence not in bullets:
-                bullets.append(sentence)
-            if len(bullets) == 3:
-                break
-        if len(bullets) == 3:
-            break
-    lines.extend("- " + bullet for bullet in bullets)
-    if len(bullets) != 3 or len(" ".join(lines).split()) > 65:
-        raise ChangelogError("Release notes need three concise change sentences and a short summary (65 words maximum).")
+    # The release page says what the app says: the short list, not the technical sections.
+    lines = [entry["summary"], "", *(f"- {change}" for change in in_app_items(entry))]
+    if len(" ".join(lines).split()) > 65:
+        raise ChangelogError("Release notes are a short summary and list (65 words maximum).")
     return "\n".join(lines).rstrip() + "\n"
 
 

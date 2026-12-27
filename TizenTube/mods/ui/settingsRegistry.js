@@ -166,7 +166,7 @@ function aboutPanel() {
     buttonItem(
       {
         title: tx('ytark.about.changelog', 'Changelog'),
-        subtitle: tx('ytark.about.changelogSubtitle', 'Full release notes and earlier versions'),
+        subtitle: tx('ytark.about.changelogSubtitle', 'What changed in each version'),
       },
       { icon: 'HISTORY' },
       [custom('YTARK_CHANGELOG_SHOW', { focusVersion: info.version || '', settingsInputOwner: true })],

@@ -3,9 +3,10 @@
 All notable changes to YTArk are recorded here, newest first.
 
 This file is the single source for the in-app **Changelog / What's new** reader
-(generated into `TizenTube/mods/assets/changelog.generated.js` by
-`python3 tools/build_changelog.py --write`, alongside the shared native
-`ReleaseHighlights.generated.kt` summaries/details; checked in CI with `--check`) and for
+(its short "In the app" lists are generated into
+`TizenTube/mods/assets/changelog.generated.js` and the native
+`ReleaseHighlights.generated.kt` by `python3 tools/build_changelog.py --write`;
+checked in CI with `--check`) and for
 the "What changed in this release" section of each GitHub release
 (`tools/render_release_notes.sh`).
 
@@ -16,17 +17,59 @@ Conventions:
 - Each version opens with one short, user-facing summary line; the in-app
   reader shows it as `<version> — <summary>` (for example
   "2.6 — Added Full Auto Updating").
-- "Unreleased" marks changes in this source tree that have not been published.
+- "In the app" lists what the app shows for that version: one to five changes,
+  each one plain line of at most 60 characters. Nothing else in this file is
+  shown in the app, so the other sections can be as technical as needed.
+- The newest version is headed "Latest" until its publication time is recorded
+  here with the next version. The text is written before the release, so it
+  never says whether the version is out: the app would keep saying it.
 - Nothing is described as tested on a physical TV unless a device run is
   recorded (see `docs/RUNTIME-CHECKLIST.md`).
 - Capabilities inherited from TizenTube and TizenTubeCobalt are listed under
   "Upstream base and inherited capabilities", not as YTArk additions.
 
-## [5.1.0] — Unreleased
+## [5.1.1] — Latest
 
-> Not yet published. Candidate tag `v5.1.0` · versionCode 5010000 · userscript `s55` · TizenTubeCobalt v2.0.3.
+> Release tag `v5.1.1` · versionCode 5010100 · userscript `s56` · TizenTubeCobalt v2.0.3.
 
-Liquid Glass and OLED Black work again, and YTArk starts faster.
+Short, easy to read changelogs.
+
+### In the app
+- Every version now shows just a few short lines
+- The wrong label on released versions is gone
+- Notes for an available update are just as short
+
+### Changed
+- **The app shows short notes only.** It used to carry this whole file: every section, the validation and limitation lists, and each version's tags and codes. It now carries one summary and up to five one-line changes per version, written for the person using it (the "In the app" lists in this file). Every version back to the first one has them.
+- **One line per change on the TV.** Each change is a row of its own, so nothing depends on how the TV wraps or breaks a long text. The version list shows the date, and marks the installed version once instead of three times.
+- **An available update shows its changes only.** Both update screens printed the whole release page, with the download, engine and licence paragraphs. They now show the summary and the list of changes.
+- **Release pages use the same short lines** as the app.
+
+### Fixed
+- **A released version no longer says it is unpublished.** The text inside the app is written before the release exists, so every version called itself "Not yet published" and stayed that way until the next one. The app has no such label any more, and the build now refuses in-app text that says it.
+
+### Removed
+- The two development notes at the end of the in-app version list. They stay at the end of this file.
+
+### Validation
+- Unit tests read every version the way the app shows it, as the installed version and as another one: length, line count, plain text and forbidden labels. The same rules run in the changelog generator, so a build with a long or wrongly labelled entry stops.
+- The built script opens the list and a version in desktop Chrome on the stand-in TV page, where every change fits on one line.
+
+### Known limitations
+- Physical-TV checks of 5.1.1 are NOT RUN: how the version list and a version look on YouTube's own panel, and the two update screens.
+
+## [5.1.0] — 2026-12-27
+
+> Published 2026-12-27 00:38 UTC as [YTArk 5.1](https://github.com/2archiver/YTArk/releases/tag/v5.1.0) · tag `v5.1.0` · versionCode 5010000 · userscript `s55` · TizenTubeCobalt v2.0.3.
+
+Themes work again, and YTArk starts faster.
+
+### In the app
+- Liquid Glass and OLED Black work again
+- Who's watching shows after a minute away or a force stop
+- YTArk starts faster, with Faster startup on by default
+- Bigger app icon and TV banner
+- Shorter startup summary, and the clock is gone
 
 ### Added
 - **Who's watching asks again after a minute away.** Leaving with the Home button does not close the app, and YouTube TV only asks who is watching while it starts, so coming back hours later still opened on the last person's Home. With Who's watching on, coming back after a minute or more now starts YTArk on Who's watching, as a fresh launch does.
@@ -75,7 +118,14 @@ Liquid Glass and OLED Black work again, and YTArk starts faster.
 
 > Published 2026-12-22 20:35 UTC as [YTArk 5.0](https://github.com/2archiver/YTArk/releases/tag/v5.0.0) · tag `v5.0.0` · versionCode 5000000 · userscript `s54` · TizenTubeCobalt v2.0.3.
 
-Home without the sponsored banner, and one faster Liquid Glass.
+No sponsored banner on Home, lighter Liquid Glass.
+
+### In the app
+- The sponsored banner on Home is gone
+- More kinds of ads are blocked, anywhere on a page
+- Liquid Glass is one on/off switch and does less work
+- Hide Shorts also covers the new Home layout
+- Hide watched videos stays off when you turn it off
 
 ### Fixed
 - **The sponsored Home banner is removed.** YouTube TV asks for Home and draws it before YTArk's script has loaded, so that first page never passed through the ad blocker. YTArk used to load Home once more on startup for this reason, and 4.1 stopped doing that when the app was already on Home. From then on the banner came back with every launch, and the wider filters in 4.7 never got to see it. YTArk now notices that Home was drawn without it and loads Home again, once.
@@ -110,7 +160,13 @@ Home without the sponsored banner, and one faster Liquid Glass.
 
 > Published 2026-12-18 22:35 UTC as [YTArk 4.7](https://github.com/2archiver/YTArk/releases/tag/v4.7.0) · tag `v4.7.0` · versionCode 4070000 · userscript `s53` · TizenTubeCobalt v2.0.3.
 
-Ad-free Home on every visit and maintenance fixes.
+Home ads blocked as you scroll, plus fixes.
+
+### In the app
+- Home ads are also blocked in rows that load as you scroll
+- No more empty rows where ads used to be
+- The Speed row opens YTArk's speed menu again
+- Every row is set up properly when Shorts are hidden
 
 ### Fixed
 - **Home screen ads are blocked consistently.** YouTube TV sends the Home banner and sponsored tiles as ad slots. Up to 4.6.1 YTArk removed them only from the first page of Home, so ads still came through in rows that load as you scroll, in shelves that load more tiles, and on tabbed and grid pages. Ad slots are now removed from every list a browse, scroll, search or up-next response carries.
@@ -134,7 +190,12 @@ Ad-free Home on every visit and maintenance fixes.
 
 > Published 2026-12-12 13:53 UTC as [YTArk 4.6.1](https://github.com/2archiver/YTArk/releases/tag/v4.6.1) · tag `v4.6.1` · versionCode 4060100 · userscript `s52` · TizenTubeCobalt v2.0.3.
 
-Clearer, lighter Liquid Glass and a joined player bar.
+Clearer Liquid Glass and one joined player bar.
+
+### In the app
+- The quality notice is see-through again
+- Less lag with Liquid Glass on
+- The player buttons sit on one glass bar
 
 ### Fixed
 - **Quality notice is see-through again.** On the watch and Shorts pages glass is now a light tint with no backdrop blur, the recipe 4.4.3 used when the quality pop-up read as see-through. 4.5.x and 4.6.0 blurred there, and on a Google TV the pop-up showed as a solid box.
@@ -158,7 +219,13 @@ Clearer, lighter Liquid Glass and a joined player bar.
 
 > Published 2026-12-12 12:35 UTC as [YTArk 4.6](https://github.com/2archiver/YTArk/releases/tag/v4.6.0) · tag `v4.6.0` · versionCode 4060000 · userscript `s51` · TizenTubeCobalt v2.0.3.
 
-See-through Liquid Glass, a focus lens and a pause dock.
+See-through Liquid Glass with new effects.
+
+### In the app
+- Player menus and the quality notice are see-through
+- A glass highlight glides to whatever you select
+- A glass panel sits behind the paused player
+- New setting for how clear the glass is
 
 ### Fixed
 - **Quality notice and player menus are see-through again.** 4.5.1 painted every glass surface on the watch page at 92% opacity with blur switched off, so the quality pop-up and player menus looked like solid dark boxes. On the watch page they now use a light tint (about 34–60% depending on clarity), blur where the TV supports it, and a soft text shadow so white text stays readable over bright video.
@@ -188,7 +255,13 @@ See-through Liquid Glass, a focus lens and a pause dock.
 
 > Published 2026-12-11 09:30 UTC as [YTArk 4.5.1](https://github.com/2archiver/YTArk/releases/tag/v4.5.1) · tag `v4.5.1` · versionCode 4050100 · userscript `s50` · TizenTubeCobalt v2.0.3.
 
-Who's watching on every launch, steadier player buttons, clearer Liquid Glass.
+Who's watching on every launch.
+
+### In the app
+- Who's watching shows on every launch when it is on
+- Player buttons keep the remote's focus while paused
+- Text in Liquid Glass panels is easier to read
+- Tabs and more menus get Liquid Glass
 
 ### Fixed
 - **Who's watching shows on every launch when On.** Since 3.9.0 the On setting only stopped suppressing YouTube's profile picker, so YouTube's own timer decided when it appeared. On now marks the automatic profile prompts as due at startup and again when the app is hidden. Off still suppresses them, and manual account switching is unchanged.
@@ -215,7 +288,12 @@ Who's watching on every launch, steadier player buttons, clearer Liquid Glass.
 
 > Published 2026-11-03 12:49 UTC as [YTArk 4.4.3](https://github.com/2archiver/YTArk/releases/tag/v4.4.3) · tag `v4.4.3` · versionCode 4040300 · userscript `s48` · TizenTubeCobalt v2.0.3.
 
-Clearer glass and lighter playback appearance.
+Clearer glass that goes easier on playback.
+
+### In the app
+- Liquid Glass is clearer and stays inside its menu
+- OLED Black clears leftover shading in the sidebar
+- No live blur while a video plays
 
 ### Fixed
 - **Glass stays inside the menu.** Theme the bounded side panel rather than its fullscreen renderer. Headers blend into their panel instead of displaying a separate black rectangle.
@@ -233,7 +311,13 @@ Clearer glass and lighter playback appearance.
 
 > Published 2026-11-03 11:47 UTC as [YTArk 4.4.2](https://github.com/2archiver/YTArk/releases/tag/v4.4.2) · tag `v4.4.2` · versionCode 4040200 · userscript `s47` · TizenTubeCobalt v2.0.3.
 
-Visible TV themes and leaner playback menus.
+Themes that cover more of the screen.
+
+### In the app
+- Themes follow YouTube's current TV layout
+- Liquid Glass reaches the sidebar and search bar
+- Playback menus do less repeated work
+- New Appearance status page to check the themes
 
 ### Fixed
 - **Themes follow current TV components.** OLED Black and Liquid Glass use semantic component tags and a reversible inline fallback instead of depending on old CSS class names. Ancestor focus containers are never given a white button fill.
@@ -251,7 +335,10 @@ Visible TV themes and leaner playback menus.
 
 > Published 2026-11-03 10:57 UTC as [YTArk 4.4.1](https://github.com/2archiver/YTArk/releases/tag/v4.4.1) · tag `v4.4.1` · versionCode 4040100 · userscript `s46` · TizenTubeCobalt v2.0.3.
 
-Browser-safe caption fallback.
+A fix for automatic captions.
+
+### In the app
+- Automatic captions work when subtitles load late
 
 ### Fixed
 - **Caption fallback handles delayed tracks.** Caption fallback retries now call Window timers through wrappers; delayed audio/caption data no longer fails with an illegal invocation in a browser.
@@ -265,7 +352,14 @@ Browser-safe caption fallback.
 
 > Published 2026-11-03 10:48 UTC as [YTArk 4.4](https://github.com/2archiver/YTArk/releases/tag/v4.4.0) · tag `v4.4.0` · versionCode 4040000 · userscript `s45` · TizenTubeCobalt v2.0.3.
 
-Caption fallback, quality notifications, OLED Black and Liquid Glass.
+OLED Black, Liquid Glass and caption fallback.
+
+### In the app
+- New OLED Black theme
+- New Liquid Glass look for menus and notices
+- Captions can turn on when your audio language is missing
+- A notice shows when the video quality changes
+- Faster startup is no longer experimental
 
 ### Added
 - **Caption fallback** optionally enables available captions when the preferred audio language is absent. Choose audio and caption languages in Playback → Subtitles; explicit caption/audio commands take priority for the current video.
@@ -291,7 +385,13 @@ Caption fallback, quality notifications, OLED Black and Liquid Glass.
 
 > Published 2026-10-22 09:44 UTC as [YTArk 4.3](https://github.com/2archiver/YTArk/releases/tag/v4.3.0) · tag `v4.3.0` · versionCode 4030000 · userscript `s44` · TizenTubeCobalt v2.0.3.
 
-Independent sidebar controls and clean TV banner lettering.
+Hide Search and Shorts separately.
+
+### In the app
+- Search and Shorts can be hidden one by one
+- Hidden sidebar items come back without duplicates
+- DeArrow thumbnails keep their normal shape
+- Cleaner lettering on the TV banner
 
 ### Fixed
 - **Search and Shorts hide independently.** Shared endpoint identities keep unknown entries visible and preserve navigation commands.
@@ -308,7 +408,12 @@ Independent sidebar controls and clean TV banner lettering.
 
 > Published 2026-10-21 22:35 UTC as [YTArk 4.2](https://github.com/2archiver/YTArk/releases/tag/v4.2.0) · tag `v4.2.0` · versionCode 4020000 · userscript `s43` · TizenTubeCobalt v2.0.3.
 
-Original artwork, Google TV icons and Cobalt 2.0.3.
+Original artwork and better Google TV icons.
+
+### In the app
+- The app icon uses the original artwork
+- Icons fit better in Google TV menus
+- Updated to TizenTubeCobalt 2.0.3
 
 ### Changed
 - **Original image replaces the launcher approximation.** The supplied image keeps its shading, orbit and transparency.
@@ -327,7 +432,13 @@ Original artwork, Google TV icons and Cobalt 2.0.3.
 
 > Published 2026-10-21 08:45 UTC as [YTArk 4.1](https://github.com/2archiver/YTArk/releases/tag/v4.1.0) · tag `v4.1.0` · versionCode 4010000 · userscript `s42` · TizenTubeCobalt v2.0.2.
 
-Retryable updater storage, staged startup and correct 4.1 publication.
+More reliable updates and a lighter start.
+
+### In the app
+- The updater no longer reports working storage as broken
+- No extra reload when YTArk opens on Home
+- Faster startup leaves extra sidebar work for later
+- Removed the setting that hid channels in the sidebar
 
 ### Fixed
 - **Healthy updater storage remains usable.** Preparation uses a plain create/write/close probe without fsync; failed probe cleanup no longer reports healthy storage as unavailable.
@@ -348,7 +459,14 @@ Retryable updater storage, staged startup and correct 4.1 publication.
 
 > Published 2026-10-20 17:51 UTC as [YTArk 4.0](https://github.com/2archiver/YTArk/releases/tag/v4.0.0) · tag `v4.0.0` · versionCode 4000000 · userscript `s41` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Browsing no longer hijacks playback, and settings are clearer.
+Browsing no longer changes what's playing.
+
+### In the app
+- Scrolling over a video no longer starts it
+- DeArrow titles no longer land on the wrong video
+- New setting for smaller video thumbnails
+- Who's watching is one simple switch
+- Removed the two custom colour settings
 
 ### Fixed
 - Browsing no longer auto-starts a focused card.
@@ -381,7 +499,13 @@ Browsing no longer hijacks playback, and settings are clearer.
 
 > Published 2026-10-19 15:05 UTC as [YTArk 3.9](https://github.com/2archiver/YTArk/releases/tag/v3.9.0) · tag `v3.9.0` · versionCode 3090000 · userscript `s40` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Reliable updates, simpler profiles, compact diagnostics.
+Reliable updates, simpler profiles.
+
+### In the app
+- Update checks work even when storage has a problem
+- One on/off setting for the profile question
+- A shorter Diagnostics page
+- Removed the guest sign-in reminder setting
 
 ### Added
 - Android updater storage recovery is serialized and retryable; a failed optional cleanup no longer blocks release metadata checks.
@@ -408,7 +532,12 @@ Reliable updates, simpler profiles, compact diagnostics.
 
 > Published 2026-10-19 02:38 UTC as [YTArk 3.8](https://github.com/2archiver/YTArk/releases/tag/v3.8.0) · tag `v3.8.0` · versionCode 3080000 · userscript `s39` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Reliable updater errors, one ARMv7 APK, clear upgrades.
+Clearer update errors and one app file.
+
+### In the app
+- Update errors say what went wrong
+- Each release has one app file to install
+- Updating from 3.7 or older takes one manual install
 
 ### Added
 - Updater errors now carry specific categories, messages and reference codes instead of one generic failure.
@@ -434,7 +563,13 @@ Reliable updater errors, one ARMv7 APK, clear upgrades.
 
 > Published 2026-10-17 02:59 UTC as [YTArk 3.7](https://github.com/2archiver/YTArk/releases/tag/v3.7.0) · tag `v3.7.0` · versionCode 3070000 · userscript `s38` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Explicit Settings access, honest local startup comparisons, and retryable update checks.
+Settings open only when you choose them.
+
+### In the app
+- Scrolling past YTArk Settings no longer opens it
+- The remote stays inside the open settings panel
+- Update checks show your version and the latest one
+- The startup summary compares your own launches
 
 ### Added
 - Startup summary reports the narrow userscript-module-to-controls interval and compares only complete, matched local samples.
@@ -459,7 +594,12 @@ Explicit Settings access, honest local startup comparisons, and retryable update
 
 > Published 2026-10-16 14:57 UTC as [YTArk 3.6](https://github.com/2archiver/YTArk/releases/tag/v3.6.0) · tag `v3.6.0` · versionCode 3060000 · userscript `s37` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Opt-in local diagnostics, safer startup, and reliable permission returns.
+Optional diagnostics and a safer start.
+
+### In the app
+- New diagnostics, off by default and kept on your TV
+- Reports can be read with the remote
+- The updater carries on after you allow installs
 
 ### Added
 - Browser diagnostics are off by default; allowlisted startup, input, playback and buffering proxies stay in bounded local storage.
@@ -485,7 +625,13 @@ Opt-in local diagnostics, safer startup, and reliable permission returns.
 
 > Published 2026-10-16 09:07 UTC as [YTArk 3.5.2](https://github.com/2archiver/YTArk/releases/tag/v3.5.2) · tag `v3.5.2` · versionCode 3050200 · userscript `s36` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Reliable permission routes, safer startup navigation, and startup measurement.
+Fixes for install permission and startup.
+
+### In the app
+- Your chosen startup page is no longer lost
+- Only one Android settings screen opens at a time
+- Install permission is read correctly on Android 7
+- YTArk can measure how long it takes to start
 
 ### Fixed
 - Startup navigation is no longer silently lost when the TV command resolver is not ready yet. It waits, then runs once.
@@ -514,7 +660,11 @@ Reliable permission routes, safer startup navigation, and startup measurement.
 
 > Published 2026-10-16 05:38 UTC as [YTArk 3.5.1](https://github.com/2archiver/YTArk/releases/tag/v3.5.1) · tag `v3.5.1` · versionCode 3050100 · userscript `s35` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Honest install-authorization reporting, and an experimental faster startup.
+Clearer messages about install permission.
+
+### In the app
+- Updates explains why Android won't allow installs
+- Experimental faster startup waits less
 
 ### Fixed
 - Updates explains why Android cannot keep the install authorization.
@@ -538,7 +688,12 @@ Honest install-authorization reporting, and an experimental faster startup.
 
 > Published 2026-10-15 15:04 UTC as [YTArk 3.5](https://github.com/2archiver/YTArk/releases/tag/v3.5.0) · tag `v3.5.0` · versionCode 3050000 · userscript `s34` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Privacy-corrected DeArrow lookups, applied before the page renders.
+More private DeArrow titles.
+
+### In the app
+- DeArrow title lookups no longer send the full video ID
+- DeArrow titles are in place before the page is drawn
+- Turning DeArrow off stops new lookups
 
 ### Changed
 - DeArrow title lookups use the hash-prefix endpoint; the full video ID is no longer sent.
@@ -562,7 +717,12 @@ Privacy-corrected DeArrow lookups, applied before the page renders.
 
 > Published 2026-10-15 08:34 UTC as [YTArk 3.4](https://github.com/2archiver/YTArk/releases/tag/v3.4.0) · tag `v3.4.0` · versionCode 3040000 · userscript `s33` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Cleaner About and settings, permission-ready Updates, and clearer release checks.
+Cleaner settings and clearer update checks.
+
+### In the app
+- A cleaner About page and settings
+- Updates asks for install permission when you open it
+- Failed update checks say what went wrong
 
 ### Added
 - Updates asks for install authorization on entry; denial leaves a manual action and never blocks checks.
@@ -582,7 +742,12 @@ Cleaner About and settings, permission-ready Updates, and clearer release checks
 
 > Published 2026-10-15 07:03 UTC as [YTArk 3.3](https://github.com/2archiver/YTArk/releases/tag/v3.3.0) · tag `v3.3.0` · versionCode 3030000 · userscript `s32` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Recovers from GitHub rate limits, incomplete downloads and installer errors.
+Updates recover from more errors.
+
+### In the app
+- GitHub rate limits show when to try again
+- Interrupted downloads are checked before installing
+- Install errors say what went wrong
 
 ### Changed
 - Updates keeps the dark page and adds on-demand technical details.
@@ -600,7 +765,12 @@ Recovers from GitHub rate limits, incomplete downloads and installer errors.
 
 > Published 2026-10-14 17:34 UTC as [YTArk 3.2](https://github.com/2archiver/YTArk/releases/tag/v3.2.0) · tag `v3.2.0` · versionCode 3020000 · userscript `s31` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-YouTube-style Updates, restored About changelog and compact release highlights.
+An Updates screen that looks like YouTube.
+
+### In the app
+- The Updates screen matches YouTube's dark theme
+- The changelog is back in About YTArk
+- Shorter highlights for the installed version
 
 ### Changed
 - Matched Updates to the YouTube dark theme with compact controls and clear remote focus.
@@ -615,7 +785,13 @@ YouTube-style Updates, restored About changelog and compact release highlights.
 
 > Published 2026-10-14 11:46 UTC as [YTArk 3.1](https://github.com/2archiver/YTArk/releases/tag/v3.1.0) · tag `v3.1.0` · versionCode 3010000 · userscript `s30` · ARMv7 on the unchanged TizenTubeCobalt v2.0.2 engine.
 
-Kotlin updater, direct Updates entry and opt-in faster mod readiness.
+A new updater and a faster startup option.
+
+### In the app
+- Updates opens straight from Settings
+- Automatic checks every hour, every 3 hours or never
+- New Faster startup option, off by default
+- Removed the separate updater icon
 
 ### Added
 - Kotlin updater with one persisted state, hourly or three-hourly automatic check/download, and Never.
@@ -633,25 +809,45 @@ Kotlin updater, direct Updates entry and opt-in faster mod readiness.
 
 > Published 2026-10-14 10:17 UTC as [YTArk 3.0](https://github.com/2archiver/YTArk/releases/tag/v3.0.0) · tag `v3.0.0` · versionCode 3000000 · userscript `s29`
 
-Removed settings search, Cache & Storage and OLED Black; repaired the 3.0 Android build.
+Settings search and Cache & Storage removed.
+
+### In the app
+- Removed settings search
+- Removed Cache & Storage
+- Removed the first OLED Black theme
 
 ## [2.9.0] — 2026-10-14
 
 > Published 2026-10-14 06:35 UTC as [YTArk 2.9](https://github.com/2archiver/YTArk/releases/tag/v2.9.0) · tag `v2.9.0` · versionCode 2090000 · userscript `s28` · one ARMv7 APK (armeabi-v7a) on TizenTubeCobalt v2.0.2. A direct, signed in-place update to published 2.8.0; package ID, signing identity and app data directory stay unchanged.
 
-Repaired ARMv7 release build, safer update installation, and settings and OLED fixes.
+Safer update installs, plus settings fixes.
+
+### In the app
+- YTArk checks that an update really got installed
+- Failed updates say which step went wrong
+- Fixes for settings and OLED Black
 
 ## [2.8.0] — 2026-10-13
 
 > Published 2026-10-13 11:13 UTC as [YTArk 2.8](https://github.com/2archiver/YTArk/releases/tag/v2.8.0) · tag `v2.8.0` · versionCode 2080000 · userscript `s27` · one ARMv7 APK
 
-Safer storage, opt-in playback recovery and hourly updates.
+Hourly updates and playback recovery.
+
+### In the app
+- YTArk checks for updates every hour
+- New option to recover when a video stops loading
+- New page to clear old cached files
 
 ## [2.7.0] — 2026-10-13
 
 > Published 2026-10-13 08:10 UTC as [YTArk 2.7](https://github.com/2archiver/YTArk/releases/tag/v2.7.0) · tag `v2.7.0` · versionCode 2070000 · userscript `s26` · one ARMv7 APK
 
-TV keyboard search, a readable About dialog and a simpler changelog.
+TV keyboard search and a simpler About page.
+
+### In the app
+- Search YTArk Settings with the TV keyboard
+- A simpler About page
+- A simpler changelog
 
 ## [2.6.0] — 2026-10-13
 
@@ -659,59 +855,108 @@ TV keyboard search, a readable About dialog and a simpler changelog.
 
 Added Full Auto Updating.
 
+### In the app
+- Added Full Auto Updating
+- YTArk Updates has its own spot in the TV's app row
+- Updates check for free space first
+
 ## [2.5.0] — 2026-10-11
 
 > Published 2026-10-11 23:41 UTC as [YTArk 2.5](https://github.com/2archiver/YTArk/releases/tag/v2.5.0) · tag `v2.5.0` · versionCode 2050000 · userscript `s24` · ARMv7 APK
 
-Settings cleanup and UX repair on the same base as 2.4.
+Settings cleanup and fixes.
+
+### In the app
+- YTArk Settings no longer opens while you scroll
+- OLED Black shows on more of the screen
+- About shows the installed version
+- Removed presets, Quick Quality and Fix UI
 
 ## [2.4.0] — 2026-10-11
 
 > Published 2026-10-11 20:38 UTC as [YTArk 2.4](https://github.com/2archiver/YTArk/releases/tag/v2.4.0) · tag `v2.4.0` · versionCode 2040000 · userscript `s23` · one ARMv7 APK
 
-A safer updater and a tidier settings home on the same base as 2.3.
+A safer updater and tidier settings.
+
+### In the app
+- Settings are grouped by topic
+- YTArk Settings has its own entry in the sidebar
+- The updater no longer calls a TV unsupported by mistake
 
 ## [2.3.0] — 2026-10-11
 
 > Published 2026-10-11 13:46 UTC as [YTArk 2.3](https://github.com/2archiver/YTArk/releases/tag/v2.3.0) · tag `v2.3.0` · versionCode 2030000 · userscript `s22` · one ARMv7 APK
 
-OLED Black, cleaner playback and searchable settings.
+OLED Black, cleaner playback, settings search.
+
+### In the app
+- New OLED Black theme
+- Hide the channel watermark and player dimming
+- Search inside YTArk Settings
+- Reorder or hide parts of YouTube's own Settings
+- The changelog is now in the app
 
 ## [2.2.0] — 2026-10-11
 
 > Published 2026-10-11 11:01 UTC as [YTArk 2.2](https://github.com/2archiver/YTArk/releases/tag/v2.2.0) · tag `v2.2.0` · versionCode 2020000 · userscript `s21` · one ARMv7 APK
 
-Maintenance and UX release on the same TizenTubeCobalt v2.0.2 ARMv7 base.
+Small fixes and an Updates card.
+
+### In the app
+- YTArk Updates shows your version and the latest one
+- Late SponsorBlock data no longer affects your video
 
 ## [2.1.2] — 2026-10-11
 
 > Published 2026-10-11 05:34 UTC as [YTArk 2.1.2](https://github.com/2archiver/YTArk/releases/tag/v2.1.2) · tag `v2.1.2` · versionCode 2010200 · userscript `s20` · one ARMv7 APK
 
-Real Premium vector artwork and ARMv7-only releases.
+The real YouTube Premium logo.
+
+### In the app
+- The Premium logo uses the real artwork
+- One app file, for ARMv7 TVs
 
 ## [2.1.1] — 2026-10-11
 
 > Published 2026-10-11 04:22 UTC as [YTArk 2.1.1](https://github.com/2archiver/YTArk/releases/tag/v2.1.1) · tag `v2.1.1` · versionCode 2010100 · userscript `s19` · ARMv7 and ARM64 APKs
 
-Premium wordmark fix and honest updater failures.
+Premium logo and updater fixes.
+
+### In the app
+- The Premium logo shows after a fresh start
+- YTArk Updates checks for new versions
+- Failed update checks are reported clearly
 
 ## [2.1.0] — 2026-10-10
 
 > Published 2026-10-10 06:03 UTC as [YTArk 2.1](https://github.com/2archiver/YTArk/releases/tag/v2.1.0) · tag `v2.1.0` · versionCode 2010000 · userscript `s18` · ARMv7 and ARM64 APKs
 
-YTArk naming, clean SemVer, launcher artwork and a D-pad updater.
+The YTArk name, artwork and updater.
+
+### In the app
+- YTArk name and app artwork
+- Simpler version numbers
+- An updater you can use with the remote
 
 ## [2.0.4-ytark.17] — 2026-10-09
 
 > Published 2026-10-09 19:40 UTC as [YTArk](https://github.com/2archiver/YTArk/releases/tag/v2.0.4-ytark.17) · tag `v2.0.4-ytark.17` · versionCode 20017 · userscript `s17` · ARMv7 and ARM64 APKs
 
-Launcher branding, privacy hardening and safer release workflows.
+App artwork and better privacy.
+
+### In the app
+- YTArk artwork on the TV home screen
+- Privacy improvements
 
 ## [2.0.4-ytark.16] — 2026-10-09
 
 > Published 2026-10-09 17:57 UTC as [YTArk](https://github.com/2archiver/YTArk/releases/tag/v2.0.4-ytark.16) · tag `v2.0.4-ytark.16` · versionCode 20016 · userscript `s16` · ARMv7 and ARM64 APKs
 
-Matching ARMv7 and ARM64 APKs, plus more client-side controls.
+More controls, and two app versions.
+
+### In the app
+- App files for both ARMv7 and ARM64 TVs
+- More YTArk controls
 
 ## [2.0.3-ytark.15] — 2026-10-09
 
@@ -719,11 +964,17 @@ Matching ARMv7 and ARM64 APKs, plus more client-side controls.
 
 First release under the YTArk name.
 
+### In the app
+- The app is now called YTArk
+
 ## [2.0.2-personal.14] — 2026-10-09
 
 > Published 2026-10-09 08:41 UTC as the [pre-YTArk build](https://github.com/2archiver/YTArk/releases/tag/v2.0.2-personal.14) (package `io.github.personal.tubetv`, assets named personal-tubetv) · tag `v2.0.2-personal.14` · versionCode 20014 · userscript `s14` · ARMv7 and ARM64 APKs
 
-The repository's first published build, before the YTArk name.
+The very first build.
+
+### In the app
+- The first build, before the YTArk name
 
 ## Unpublished drafts and other tags
 

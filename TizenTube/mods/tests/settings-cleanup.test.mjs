@@ -191,9 +191,9 @@ describe('About YTArk', () => {
     assert.ok(build.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer
       .actionPanel.overlayPanelRenderer.content.scrollPaneRenderer, 'D-pad scrollable');
     const details = modalItems(build).map(messageText).join('\n');
-    assert.match(details, /Build versionName: 5\.1\.0/);
-    assert.match(details, /versionCode: 5010000/);
-    assert.match(details, /YTArk userscript revision: s55/);
+    assert.match(details, /Build versionName: 5\.1\.1/);
+    assert.match(details, /versionCode: 5010100/);
+    assert.match(details, /YTArk userscript revision: s56/);
     assert.match(details, /Android engine\/base: v2\.0\.3/);
     assert.doesNotMatch(details, /YouTube frontend version: unavailable/i, 'no absent frontend placeholder');
 
@@ -239,7 +239,7 @@ describe('About YTArk', () => {
     resolveCommand({ customAction: { action: 'YTARK_PANEL_SHOW', parameters: { id: 'about' } } });
     const panel = lastModal(recorded, 'ytark-panel-about');
     assert.equal(ytUI.hasVisibleYtarkSettingsPanel(), true, 'About is still part of the YTArk Settings input scope');
-    assert.equal(header(panel).subtitle, 'YTArk 5.1 (build metadata)', "this build's own version, labelled by source");
+    assert.equal(header(panel).subtitle, 'YTArk 5.1.1 (build metadata)', "this build's own version, labelled by source");
     const lines = modalItems(panel).map(messageText).filter(Boolean);
     assert.ok(lines.some(line => /Independent enhancements for the YouTube TV app/.test(line)), 'identity remains concise');
     assert.ok(!lines.some(line => /what.s new|^• /.test(line)), 'About has no release-highlight wall');
@@ -253,7 +253,7 @@ describe('About YTArk', () => {
     assert.equal(ytUI.hasVisibleYtarkSettingsPanel(), true, 'the About-owned changelog retains Settings input ownership');
     await press(resolveCommand, findRow(picker, item => rowTitle(item).startsWith('3.6 — ')));
     const fullNotes = modalItems(lastModal(recorded, 'ytark-changelog-version')).map(messageText).join('\n');
-    assert.match(fullNotes, /Known limitations/);
+    assert.match(fullNotes, /^• New diagnostics, off by default and kept on your TV$/m);
     windowStub.h5vcc = bridge;
     appVersion.resetVersionForTests();
     appVersion.startVersionResolution({ force: true, delays: [0] });

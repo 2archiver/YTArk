@@ -26,7 +26,7 @@ resolve.patchResolveCommand();
 const resolveCommand = resolve.default;
 
 const PUBLISHED_TAGS = [
-  'v5.0.0', 'v4.7.0', 'v4.6.1', 'v4.6.0', 'v4.5.1', 'v4.4.3', 'v4.4.2', 'v4.4.1', 'v4.4.0', 'v4.3.0', 'v4.2.0', 'v4.1.0', 'v4.0.0', 'v3.9.0', 'v3.8.0', 'v3.7.0', 'v3.6.0', 'v3.5.2', 'v3.5.1', 'v3.5.0', 'v3.4.0', 'v3.3.0', 'v3.2.0', 'v3.1.0', 'v3.0.0','v2.9.0', 'v2.8.0', 'v2.7.0', 'v2.6.0', 'v2.5.0', 'v2.4.0', 'v2.3.0', 'v2.2.0', 'v2.1.2', 'v2.1.1', 'v2.1.0', 'v2.0.4-ytark.17',
+  'v5.1.0', 'v5.0.0', 'v4.7.0', 'v4.6.1', 'v4.6.0', 'v4.5.1', 'v4.4.3', 'v4.4.2', 'v4.4.1', 'v4.4.0', 'v4.3.0', 'v4.2.0', 'v4.1.0', 'v4.0.0', 'v3.9.0', 'v3.8.0', 'v3.7.0', 'v3.6.0', 'v3.5.2', 'v3.5.1', 'v3.5.0', 'v3.4.0', 'v3.3.0', 'v3.2.0', 'v3.1.0', 'v3.0.0','v2.9.0', 'v2.8.0', 'v2.7.0', 'v2.6.0', 'v2.5.0', 'v2.4.0', 'v2.3.0', 'v2.2.0', 'v2.1.2', 'v2.1.1', 'v2.1.0', 'v2.0.4-ytark.17',
   'v2.0.4-ytark.16', 'v2.0.3-ytark.15', 'v2.0.2-personal.14'];
 
 beforeEach(() => {
@@ -40,7 +40,7 @@ describe('bundled changelog data', () => {
     assert.deepEqual(JSON.parse(output), JSON.parse(JSON.stringify(YTARK_CHANGELOG)));
   });
 
-  it('lists every published release newest first and keeps unpublished work separate', () => {
+  it('lists every release newest first, in a few short lines each', () => {
     const entries = YTARK_CHANGELOG.entries;
     const keys = entries.map(entry => numericVersionKey(entry.version));
     const sorted = [...keys].sort((a, b) => {
@@ -48,23 +48,16 @@ describe('bundled changelog data', () => {
       return 0;
     });
     assert.deepEqual(keys, sorted, 'newest first');
-    assert.equal(entries[0].version, '5.1.0');
-    assert.equal(entries[0].status, 'unreleased');
-    assert.equal(entries[0].date, null, 'no invented date for unpublished work');
-    const published = entries.filter(entry => entry.status === 'published');
-    assert.deepEqual(published.map(entry => entry.tag), PUBLISHED_TAGS);
-    for (const entry of published) {
-      assert.match(entry.date, /^2026-(?:10-(09|10|11|13|14|15|16|17|19|20|21|22)|11-03|12-11|12-12|12-18|12-22)$/);
-      assert.equal(entry.releaseUrl, `https://github.com/2archiver/YTArk/releases/tag/${entry.tag}`);
-      assert.ok(entry.publishedAt.startsWith(entry.date));
-      // Simplified history: a published version is one short, user-facing line
-      // (the summary the row headline is built from), never a wall of text.
-      assert.ok(entry.summary && entry.summary.length <= 90,
-        `${entry.version} carries one short summary line`);
-      assert.ok(!entry.summary.includes('\n'), 'the default summary remains one line even when full notes exist');
+    assert.equal(entries[0].version, '5.1.1');
+    assert.equal(entries[0].date, null, 'no invented date for the version being built');
+    const tagOf = entry => entry.releaseUrl.replace('https://github.com/2archiver/YTArk/releases/tag/', '');
+    assert.deepEqual(entries.map(tagOf), ['v5.1.1', ...PUBLISHED_TAGS]);
+    for (const entry of entries.slice(1)) assert.match(entry.date, /^2026-(?:10-(09|10|11|13|14|15|16|17|19|20|21|22)|11-03|12-11|12-12|12-18|12-22|12-27)$/);
+    for (const entry of entries) {
+      assert.deepEqual(Object.keys(entry).sort(), ['changes', 'date', 'display', 'releaseUrl', 'summary', 'version'], 'nothing technical is shipped');
+      assert.ok(entry.changes.length >= 1 && entry.changes.length <= 5, entry.version);
+      for (const text of [entry.summary, ...entry.changes]) assert.ok(text && text.length <= 60 && !text.includes('\n'), `${entry.version}: ${text}`);
     }
-    const drafts = YTARK_CHANGELOG.notes.find(note => /draft/i.test(note.title));
-    assert.ok(drafts.items.some(item => item.includes('v2.2.0-probeJ') && /never published/.test(item)));
     assert.equal(entries.some(entry => /probe/.test(entry.version)), false, 'drafts are not versions');
     assert.doesNotMatch(JSON.stringify(YTARK_CHANGELOG), /[<>]|personal\s+tube\s+tv/i);
   });
@@ -81,13 +74,15 @@ describe('in-app reader', () => {
     assert.equal(versionRows.length, YTARK_CHANGELOG.entries.length);
     for (let i=0; i<versionRows.length; i++) {
       const entry = YTARK_CHANGELOG.entries[i];
-      const expected = reader.headlineFor(entry) + (entry.version === '2.3.0' ? '  ·  Installed' : '');
-      assert.equal(versionRows[i], expected);
+      assert.equal(versionRows[i], reader.headlineFor(entry));
     }
-    assert.equal(versionRows[0], "5.1 — Liquid Glass and OLED Black work again, and YTArk starts faster");
-    assert.equal(rowTitle(modalItems(modal)[selectedIndex(modal)]), versionRows.find(title => title.endsWith('  ·  Installed')));
-    assert.match(rowSubtitle(findRow(modal, item => rowTitle(item).startsWith('2.2 — '))), /Published .*2026 · v2\.2\.0/);
-    assert.match(header(modal).subtitle, /installed 2\.3\.0/);
+    assert.equal(versionRows[0], "5.1.1 — Short, easy to read changelogs");
+    const installedRow = modalItems(modal)[selectedIndex(modal)];
+    assert.match(rowTitle(installedRow), /^2\.3 — /);
+    assert.match(rowSubtitle(installedRow), /^Installed · .*2026$/);
+    assert.equal(modalItems(modal).filter(item => /Installed/.test(`${rowTitle(item)}${rowSubtitle(item)}`)).length, 1, 'marked once');
+    assert.match(rowSubtitle(findRow(modal, item => rowTitle(item).startsWith('2.2 — '))), /^[^·]*2026$/, 'only the date');
+    assert.match(header(modal).subtitle, /You have 2\.3\.0/);
   });
 
   it('leads every version with one short, user-facing summary line', () => {
@@ -104,55 +99,60 @@ describe('in-app reader', () => {
     }
   });
 
-  it('shows the one-line summary first and keeps full notes for the current release', async () => {
+  it('shows a version as its changes, one short line each', async () => {
     resolveCommand({ customAction: { action: 'YTARK_CHANGELOG_SHOW', parameters: {} } });
-    await press(resolveCommand, findRow(lastModal(recorded, reader.CHANGELOG_MODAL_ID),
-      item => rowTitle(item).startsWith('2.6 — ')));
-    const detail = lastModal(recorded, reader.CHANGELOG_VERSION_MODAL_ID);
-    const messages = modalItems(detail).map(messageText).filter(Boolean);
-    assert.equal(messages[1], '2.6 — Added Full Auto Updating');
-    assert.ok(messages.every(text => text.length <= 1300), 'every message is bounded for the TV reader');
-    assert.ok(messages.length <= 4, 'an older version stays short on the TV');
-
-    // The current, unreleased version carries the detailed sections and is
-    // also the source of its own future release notes.
-    resolveCommand({ customAction: { action: 'YTARK_CHANGELOG_SHOW', parameters: { update: true } } });
-    await press(resolveCommand, findRow(lastModal(recorded, reader.CHANGELOG_MODAL_ID),
-      item => rowTitle(item).startsWith('4.3 — ')));
-    const current = modalItems(lastModal(recorded, reader.CHANGELOG_VERSION_MODAL_ID))
-      .map(messageText).join('\n');
-    // The reader paginates long sections ("Added (continued)"), so assert the
-    // content is present rather than which page a bullet happens to land on.
-    assert.match(current, /Changed\b/);
-    assert.match(current, /Search and Shorts hide independently/);
-    assert.match(current, /typeset lettering/);
-    assert.match(current, /Known limitations/);
-  });
-
-  it('renders a version as plain, scrollable text with its release page', async () => {
-    resolveCommand({ customAction: { action: 'YTARK_CHANGELOG_SHOW', parameters: {} } });
-    await press(resolveCommand, findRow(lastModal(recorded, reader.CHANGELOG_MODAL_ID),
-      item => rowTitle(item).startsWith('2.2 — ')));
+    await press(resolveCommand, findRow(lastModal(recorded, reader.CHANGELOG_MODAL_ID), item => rowTitle(item).startsWith('5.1 — ')));
     const detail = lastModal(recorded, reader.CHANGELOG_VERSION_MODAL_ID);
     assert.ok(detail.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer
       .actionPanel.overlayPanelRenderer.content.scrollPaneRenderer, 'D-pad scrollable pane');
-    const text = modalItems(detail).map(messageText).join('\n');
-    assert.match(text, /2\.2 — Maintenance and UX release on the same TizenTubeCobalt v2\.0\.2 ARMv7 base/);
-    assert.match(text, /Release page: https:\/\/github\.com\/2archiver\/YTArk\/releases\/tag\/v2\.2\.0/);
-    assert.doesNotMatch(text, /\*\*|`|<|>/);
-    assert.equal(header(detail).title, 'YTArk 2.2');
+    assert.equal(header(detail).title, 'YTArk 5.1');
+    assert.match(header(detail).subtitle, /^[^·]*2026$/);
+    assert.deepEqual(modalItems(detail).map(messageText), [
+      '• Liquid Glass and OLED Black work again',
+      "• Who's watching shows after a minute away or a force stop",
+      '• YTArk starts faster, with Faster startup on by default',
+      '• Bigger app icon and TV banner',
+      '• Shorter startup summary, and the clock is gone',
+    ]);
+  });
+
+  it('never says that a version is not out, whichever one is installed', () => {
+    const wrong = /not (?:yet )?(?:published|released)|unreleased|unpublished|candidate|this build|draft|unverified|not run|versionCode|undefined|null/i;
+    const texts = [];
+    const read = id => {
+      const modal = lastModal(recorded, id);
+      const { title, subtitle } = header(modal);
+      texts.push([title, subtitle, ...modalItems(modal).flatMap(item => (messageText(item) ? [messageText(item)] : [rowTitle(item), rowSubtitle(item)]))].filter(Boolean));
+    };
+    const bridge = windowStub.h5vcc.tizentube.GetVersion;
+    try {
+      for (const { version } of YTARK_CHANGELOG.entries) {
+        for (const installed of new Set([version, '5.1.1', '2.3.0'])) {
+          windowStub.h5vcc.tizentube.GetVersion = () => installed;
+          reader.showChangelogVersion(version);
+          read(reader.CHANGELOG_VERSION_MODAL_ID);
+          assert.equal(/Installed/.test(texts.at(-1)[1]), installed === version, `${version} with ${installed} installed`);
+        }
+      }
+      windowStub.h5vcc.tizentube.GetVersion = () => YTARK_CHANGELOG.entries[0].version;
+      reader.showChangelog();
+      read(reader.CHANGELOG_MODAL_ID);
+      const newest = lastModal(recorded, reader.CHANGELOG_MODAL_ID);
+      assert.equal(rowSubtitle(modalItems(newest)[selectedIndex(newest)]), 'Installed', 'the version being built, once it is on a TV');
+    } finally { windowStub.h5vcc.tizentube.GetVersion = bridge; }
+    for (const text of texts.flat()) assert.doesNotMatch(text, wrong);
+    assert.ok(texts.length > YTARK_CHANGELOG.entries.length);
   });
 
   it('never passes markup or control characters through', () => {
     assert.equal(reader.sanitizeText('<script>alert(1)</script>Safe\u0007 text'), 'alert(1)Safe text');
     const hostile = {
-      version: '9.9.9', display: '9.9', status: 'published', date: '2026-01-01', tag: 'v9.9.9',
-      facts: '<img src=x onerror=alert(1)>', summary: 'ok', releaseUrl: 'javascript:alert(1)',
-      sections: [{ heading: 'Added', items: ['<b>bold</b> item', 'x'.repeat(5000)] }],
+      version: '9.9.9', display: '9.9', date: '2026-01-01', summary: 'ok', releaseUrl: 'javascript:alert(1)',
+      changes: ['<b>bold</b> item', 'x'.repeat(5000)],
     };
-    const text = reader.versionMessages(hostile, '2.3.0').join('\n');
-    assert.doesNotMatch(text, /<|>/);
-    assert.ok(text.length < 4000, 'long text is bounded and split');
+    const lines = reader.versionLines(hostile);
+    assert.equal(lines[0], '• bold item');
+    assert.ok(lines.every(line => line.length <= 92), 'long text is bounded');
     assert.equal(reader.releasePageFor(hostile), 'https://github.com/2archiver/YTArk/releases/latest',
       'only official release URLs are offered');
   });

@@ -455,7 +455,7 @@ export function createUpdateController(overrides = {}) {
   function notesButton(release) {
     if (!release || !release.notes) return null;
     return ui.buttonItem(
-      { title: 'Release notes', subtitle: 'Full "What changed" text, scrollable' },
+      { title: 'Release notes', subtitle: 'What this version changes' },
       { icon: 'BOOKMARK_BORDER' },
       [{ customAction: { action: 'YTARK_UPDATE_COMMAND', parameters: 'notes' } }],
     );
@@ -567,7 +567,7 @@ export function createUpdateController(overrides = {}) {
     ];
     if (notes) {
       items.push(ui.buttonItem(
-        { title: 'Release notes', subtitle: 'Full "What changed" text, scrollable' },
+        { title: 'Release notes', subtitle: 'What this version changes' },
         { icon: 'BOOKMARK_BORDER' },
         [{ customAction: { action: 'YTARK_UPDATE_COMMAND', parameters: 'notes' } }],
       ));
@@ -621,7 +621,7 @@ export function createUpdateController(overrides = {}) {
     try {
       ui.showModal(
         { title: 'Release notes', subtitle: `YTArk ${release.display} · ${release.tag}` },
-        ui.scrollPaneRenderer([ui.overlayMessageRenderer(release.notes)]),
+        ui.scrollPaneRenderer(release.notes.split('\n').map(line => ui.overlayMessageRenderer(line))),
         'ytark-update-notes',
         false,
       );

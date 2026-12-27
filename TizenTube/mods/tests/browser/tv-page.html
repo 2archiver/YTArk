@@ -48,6 +48,8 @@ ytlr-overlay-panel-renderer{position:absolute;inset:0;z-index:9}
 ytlr-overlay-panel-header-renderer{background:#212121;padding:4px 20px 28px;font-size:38px}ytlr-overlay-panel-header-renderer small{display:block;font-size:22px;color:#aaa;margin-top:8px}
 .side yt-button-container{display:flex;justify-content:space-between;height:86px;align-items:center;padding:0 30px;border-radius:43px;margin-bottom:8px;font-size:27px}
 .side small{color:#aaa}.side .zylon-focus small{color:#555}
+.side .rows{height:850px;overflow:hidden}.side yt-button-container.link{display:block;height:auto;min-height:86px;padding:14px 30px;border-radius:20px}.side .link small{display:block;font-size:22px;margin-top:4px}
+.side .message{padding:10px 20px;font-size:25px;line-height:1.35;white-space:pre-line}
 ytlr-watch-default{position:absolute;inset:0;z-index:2}.film{position:absolute;inset:0}
 ytlr-watch-default .title{position:absolute;left:80px;top:760px;font-size:44px}
 ytlr-watch-default .seek{position:absolute;left:80px;right:80px;top:868px;height:8px;border-radius:4px;background:linear-gradient(90deg,#f03 38%,rgba(255,255,255,.35) 38%)}
@@ -136,8 +138,26 @@ async function loadHome() {
   drawHome(JSON.parse(text)); app.loads += 1;
 }
 const services = new Map([['PlayerService', { loadedPlaybackConfig: null, loadVideo() {} }], ['PlaybackPreviewService', { start() {}, stop() {} }]]);
+/** A side panel from YTArk's own command. Text sizes are this page's; how YouTube TV wraps a long row is not known here. */
+function drawPopup(section) {
+  const panel = section.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer;
+  const head = panel.header.overlayPanelHeaderRenderer; const list = panel.content.overlayPanelItemListRenderer;
+  $('ytlr-overlay-panel-renderer')?.remove();
+  const side = el('div', 'side', '<ytlr-overlay-panel-header-renderer></ytlr-overlay-panel-header-renderer><div class="rows"></div>', el('ytlr-overlay-panel-renderer', '', '', container));
+  side.firstChild.textContent = head.title.simpleText; el('small', '', '', side.firstChild).textContent = head.subtitle?.simpleText || '';
+  const rows = side.lastChild;
+  for (const item of (list || panel.content.scrollPaneRenderer.content.scrollPaneItemListRenderer).items) {
+    const link = item.compactLinkRenderer;
+    const row = el(link ? 'yt-button-container' : 'div', link ? 'link' : 'message', '', rows);
+    row.textContent = (link || item.overlayMessageRenderer).title.simpleText;
+    if (link?.subtitle) el('small', '', '', row).textContent = link.subtitle.simpleText;
+  }
+  if (list) { const target = rows.children[list.selectedIndex || 0]; focus(target); rows.scrollTop = target.offsetTop - rows.offsetTop - 200; }
+}
 window._yttv = { registry: { mappings: services, get: name => services.get(name) }, app: { instance: { resolveCommand(command) {
   if (command?.signalAction?.signal === 'SOFT_RELOAD_PAGE') loadHome();
+  const popup = command?.openPopupAction?.popup?.overlaySectionRenderer;
+  if (popup) drawPopup(popup);
   return true;
 } } } };
 location.hash = '#/';

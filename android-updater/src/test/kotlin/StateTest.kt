@@ -371,8 +371,14 @@ fun main() {
     check(ReleaseHighlights.summary("3.2.0").length<=240)
     check(ReleaseHighlights.summary("v3.2.0")==ReleaseHighlights.summary("3.2.0"))
     check(ReleaseHighlights.summary("99.0.0")==ReleaseHighlights.FALLBACK)
-    check(ReleaseHighlights.details("3.2.0")!!.contains("Known limitations"))
-    check(!ReleaseHighlights.summary("3.2.0").contains("Known limitations"))
+    for(version in listOf("5.1.1","5.1.0","3.2.0","2.0.2-personal.14")) {
+        val lines=ReleaseHighlights.details(version)!!.lines()
+        check(lines.size in 1..5 && lines.all { it.startsWith("• ") && it.length<=62 })
+        check(!Regex("(?i)unreleased|unpublished|not (yet )?published|candidate|limitations").containsMatchIn(ReleaseHighlights.summary(version)+lines))
+    }
+    val page="YTArk 9.9\n\nOne short line.\n\n- First change\n- Second change\n\nARMv7 only: [APK](https://example.com).\n\nKnown limitations: none."
+    check(UpdatePresentation.releaseChanges(page)==Pair("One short line.",listOf("• First change","• Second change")))
+    check(UpdatePresentation.releaseChanges("Only text.")==Pair("Only text.",emptyList<String>()))
     check(UpdatePresentation.releaseDetails("# Notes\n- **Clear** <b>text</b> &amp; [link](https://example.com)<!--hidden-->")=="Notes\n• Clear text & link")
     check(UpdatePresentation.releaseDetails("")=="No release notes provided.")
     println("Kotlin presentation/highlights tests passed.")

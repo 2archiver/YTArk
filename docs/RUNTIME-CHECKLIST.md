@@ -88,7 +88,7 @@ tests do not replace these rows.
 | 32 | Customize YouTube Settings | Move up/down and Show/Hide change the YouTube Settings page on its next load; focus follows the moved section; protected sections can't be hidden | |
 | 33 | Pinned entries | A pinned entry appears in Pinned near the top and works exactly like the original (same switch/menu) | |
 | 34 | Restore default layout | Only the layout resets; YTArk and YouTube settings and the session are unchanged | |
-| 35 | Changelog reader | Version list newest first with the installed version marked; long versions scroll with the D-pad; Back returns; QR opens the release page | |
+| 35 | Changelog reader | Version list newest first with the installed version marked; a version shows one to five single-line changes and never says it is not published; Back returns; QR opens the release page | |
 | 36 | Section reset | The confirmation lists the defaults; only that section changes | |
 | 37 | In-place update to 2.9.0 | Installs directly over published 2.8.0 without uninstalling; package, signer, session, cookies and preferences are preserved | NOT RUN |
 
@@ -154,7 +154,7 @@ device input method.
 | 63 | Search settings without a system keyboard | The on-screen key grid types, the panel says the on-screen keys are in use, and no "keyboard opened" claim is made anywhere | NOT RUN |
 | 64 | About YTArk layout | At 720p, 1080p and 4K with display scaling the header reads "About YTArk" / "YTArk <version>", no text overlaps or clips, every row wraps, and Build details, Third-party notices and licences and Version history each open with D-pad focus and scroll | NOT RUN |
 | 65 | What's new placement | No top-level "What's new" row in YTArk Settings and none on the YouTube Settings page's YTArk section; the post-update notice points to YTArk Updates, and YTArk Updates → changelog is the only route to the version history | NOT RUN |
-| 66 | Changelog summaries | Each version row leads with one short line; 2.7 reads exactly "2.7 — TV keyboard search, a readable About dialog and a simpler changelog"; the list stays newest first and long versions scroll with the D-pad; Back returns | NOT RUN |
+| 66 | Changelog summaries | Each version row leads with one short line; 2.7 reads exactly "2.7 — TV keyboard search and a simpler About page"; a version opens as one to five single-line changes; the list stays newest first and a version shows one to five single-line changes and never says it is not published; Back returns | NOT RUN |
 | 67 | OLED Black after the relabel | Turning OLED Black on still repaints the supported surfaces to true black immediately and after a restart, the focused row stays distinguishable, and the setting text matches what is actually themed | NOT RUN |
 
 ## YTArk 2.8 published features retained in 2.9.0 (storage, recovery and update automation)

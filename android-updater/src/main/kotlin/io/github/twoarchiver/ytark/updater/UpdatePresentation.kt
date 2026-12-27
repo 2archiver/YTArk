@@ -49,6 +49,15 @@ object UpdatePresentation {
         .replace(Regex("[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f<>]"), "")
         .trim().ifBlank { "No release notes provided." }
 
+    /** Summary and changes at the top of a release page; the paragraphs after them are not for the TV. */
+    fun releaseChanges(raw: String): Pair<String, List<String>> {
+        val lines=releaseDetails(raw).lines().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.matches(Regex("YTArk [\\w.-]+")) }
+        val first=lines.indexOfFirst { it.startsWith("• ") }
+        if (first<0) return Pair(lines.firstOrNull().orEmpty().take(120), emptyList())
+        return Pair(if (first==0) "" else lines[0].take(120), lines.drop(first).takeWhile { it.startsWith("• ") }.take(5).map { it.take(120) })
+    }
+
     fun progress(bytes: Long, total: Long, speedBps: Long = 0): String {
         if (total <= 0) return "Downloading · ${amount(bytes)}"
         val base = "Downloading · ${amount(bytes)} / ${amount(total)}"

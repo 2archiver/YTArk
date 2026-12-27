@@ -116,14 +116,14 @@ class UpdateActivity : Activity() {
         text(21f).text="What's new"
         notes=text(16f)
         notes.text="Installed $installed\n${ReleaseHighlights.summary(installed)}"
-        currentNotesButton=button(105,"Full release notes · installed version") {
+        currentNotesButton=button(105,"What changed · installed version") {
             showNotes("YTArk $installed",ReleaseHighlights.details(installed) ?: ReleaseHighlights.FALLBACK,currentNotesButton)
         }
         currentNotesButton.isEnabled=ReleaseHighlights.details(installed)!=null
         candidateNotes=text(16f)
-        candidateNotesButton=button(106,"Release notes · available update") {
+        candidateNotesButton=button(106,"What changed · available update") {
             updates.state.candidate?.let { c ->
-                showNotes("YTArk ${c.version}",ReleaseHighlights.details(c.version) ?: UpdatePresentation.releaseDetails(c.notes),candidateNotesButton)
+                showNotes("YTArk ${c.version}",ReleaseHighlights.details(c.version) ?: UpdatePresentation.releaseChanges(c.notes).let { (summary,changes) -> changes.joinToString("\n").ifBlank { summary } },candidateNotesButton)
             }
         }
         detailsButton=button(107,"Technical details") {
@@ -187,6 +187,7 @@ class UpdateActivity : Activity() {
         val contentText=TextView(this).apply {
             text=body.take(4000)
             textSize=16f
+            setLineSpacing(dp(6).toFloat(),1f)
             setTextColor(NativeThemePolicy.primaryText())
             setPadding(dp(20),dp(14),dp(20),dp(14))
             gravity=Gravity.TOP or Gravity.START
@@ -809,7 +810,7 @@ class UpdateActivity : Activity() {
         detailsButton.isEnabled=details.isNotBlank()
         candidateNotes.visibility=if(s.candidate!=null) View.VISIBLE else View.GONE
         candidateNotesButton.visibility=candidateNotes.visibility
-        candidateNotes.text=s.candidate?.let { "Available ${it.version}\n${ReleaseHighlights.summary(it.version)}" } ?: ""
+        candidateNotes.text=s.candidate?.let { "Available ${it.version}\n${UpdatePresentation.releaseChanges(it.notes).first.ifBlank { ReleaseHighlights.summary(it.version) }}" } ?: ""
         // If an action becomes disabled/hidden, keep the remote on a usable control.
         // Ordinary progress renders leave the same view and focus untouched.
         if(focused!=null && (!focused.isEnabled || focused.visibility!=View.VISIBLE)) {

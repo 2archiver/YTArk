@@ -190,6 +190,20 @@ async function glass(script, name, config) {
   return values;
 }
 
+/** The list of versions and one version, as an installed `version` shows them. */
+async function changelog(script, name, version, open_) {
+  const page = await open({ script, before: `window.h5vcc={tizentube:{GetVersion:()=>${JSON.stringify(version)}}};` });
+  const read = `({ title: document.querySelector('.side ytlr-overlay-panel-header-renderer').innerText,
+    rows: Array.from(document.querySelectorAll('.side .rows > *'), row => ({ text: row.innerText, lines: Math.round((row.clientHeight - 20) / 33.75) })) })`;
+  const command = (action, parameters) => page.run(`void window._yttv.app.instance.resolveCommand(${JSON.stringify({ customAction: { action, parameters } })})`);
+  await command('YTARK_CHANGELOG_SHOW', {}); await sleep(300);
+  const list = await page.run(read); await page.picture(`${name}-changelog-list`);
+  await command('YTARK_CHANGELOG_VERSION', { version: open_ }); await sleep(300);
+  const entry = await page.run(read); await page.picture(`${name}-changelog-version`);
+  await page.close();
+  return { list, entry };
+}
+
 /** Do the themes show at all when the page only accepts its own styles? */
 async function strictThemes(script, policy, before = '') {
   const values = {};
@@ -262,6 +276,17 @@ try {
   }
   report.strict.noSheets = await strictThemes(bundle, 'linked', 'delete Document.prototype.adoptedStyleSheets;delete window.CSSStyleSheet;');
   assert.ok(themesShow(report.strict.noSheets), `without any stylesheet the themes are painted directly: ${JSON.stringify(report.strict.noSheets)}`);
+
+  const { versionName } = Object.fromEntries((await readFile(path.join(root, 'release/version.properties'), 'utf8')).split('\n').map(line => line.split('=')));
+  report.changelog = {};
+  for (const version of ['5.1.0', versionName]) {
+    const shown = report.changelog[version] = await changelog(bundle, `after-${version}`, versionName, version);
+    assert.ok(shown.entry.rows.length >= 1 && shown.entry.rows.length <= 5, `${version}: a few changes`);
+    for (const row of shown.entry.rows) assert.equal(row.lines, 1, `${version}: "${row.text}" fits on one line`);
+    assert.ok(shown.list.rows.length > 40);
+    assert.doesNotMatch(JSON.stringify(shown), /not (?:yet )?(?:published|released)|unreleased|unpublished|candidate|this build/i);
+  }
+  if (baseline) report.changelog.before = await changelog(baseline, 'before', '5.1.0', '5.1.0');
 
   report.scriptDelivery = { bytes: bundle.length, query: await scriptLaunches('?v='), fragment: await scriptLaunches('#v=') };
   assert.equal(report.scriptDelivery.query.requests, 5, 'up to 5.0 every launch downloaded the script again');

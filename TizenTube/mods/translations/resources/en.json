@@ -282,7 +282,7 @@
       "buildDetailsSubtitle": "Version code, engine and frontend identifiers",
       "buildDetailsTitle": "Technical details",
       "changelog": "Changelog",
-      "changelogSubtitle": "Full release notes and earlier versions",
+      "changelogSubtitle": "What changed in each version",
       "description": "Independent enhancements for the YouTube TV app.",
       "highlights": "What’s new",
       "independent": "About: YTArk is an independent Android TV application. YouTube remains a Google service.",
@@ -343,19 +343,14 @@
       }
     },
     "changelog": {
-      "continued": "(continued)",
       "entryDescription": "Version history bundled with this build",
       "entryFromUpdates": "What's new and changelog",
       "installed": "Installed",
-      "published": "Published {{date}}",
       "qrMessage": "Scan with your phone to open the release page.",
       "qrTitle": "Official release page (QR code)",
-      "releasePage": "Release page: {{url}}",
-      "subtitle": "Every published YTArk version, newest first",
-      "subtitleInstalled": "Every published YTArk version, newest first · installed {{version}}",
-      "thisBuild": "this build",
-      "title": "Changelog",
-      "unreleased": "Not yet published"
+      "subtitle": "Newest first",
+      "subtitleInstalled": "Newest first · You have {{version}}",
+      "title": "Changelog"
     },
     "dependency": "Takes effect when \"{{setting}}\" is on",
     "navigation": {

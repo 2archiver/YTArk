@@ -14,7 +14,7 @@ import {
   setBrowserDiagnosticsEnabled, clearBrowserDiagnosticData,
 } from '../features/browserDiagnostics.js';
 import { buildSettingsTree, findNode } from './settingsRegistry.js';
-import { showChangelog, showChangelogVersion, showChangelogNote, showReleaseQr } from './changelogReader.js';
+import { showChangelog, showChangelogVersion, showReleaseQr } from './changelogReader.js';
 import { dismissWhatsNew } from '../features/whatsNew.js';
 import { startVersionResolution } from '../features/appVersion.js';
 import {
@@ -135,9 +135,6 @@ export function handleYtarkAction(action, parameters) {
       return true;
     case 'YTARK_CHANGELOG_VERSION':
       showChangelogVersion(p.version);
-      return true;
-    case 'YTARK_CHANGELOG_NOTE':
-      showChangelogNote(p.index);
       return true;
     case 'YTARK_CHANGELOG_QR':
       showReleaseQr(p.version);

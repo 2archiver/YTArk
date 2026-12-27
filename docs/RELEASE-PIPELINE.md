@@ -134,7 +134,8 @@ takes the "What changed in this release" section from the entry whose version
 matches `release/version.properties` (`python3 tools/build_changelog.py
 release-notes --version <versionName>`) and fails when the entry is missing, so a
 release can never ship with hand-written notes that disagree with the in-app
-history. The same file is generated into
+history. Its "In the app" lists, one to five short lines per version, are all the
+app and the release page show. They are generated into
 `TizenTube/mods/assets/changelog.generated.js`; `ci.yml` and `build-apk.yml` run
 `python3 tools/build_changelog.py --check` before building the userscript.
 
@@ -155,8 +156,10 @@ packaging instead of shipping an app that cannot state its own version offline.
 Bumping `release/version.properties` therefore updates About automatically: run
 `build_buildinfo.py --write` and commit the regenerated module with the bump.
 
-The newest entry stays "Unreleased" while it is reviewed; the publication date is
-the one GitHub records when the release workflow publishes the build. Record it
+The newest entry is headed "Latest"; the publication date is the one GitHub
+records when the release workflow publishes the build, which is after the app was
+built. The text in the app therefore never says whether a version is out, and
+`tools/build_changelog.py` refuses an "In the app" line that does. Record the date
 in `CHANGELOG.md` in a follow-up commit (with the next version's work), never by
 moving a tag.
 
