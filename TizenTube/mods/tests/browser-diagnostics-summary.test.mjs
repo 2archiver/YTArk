@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeStartupSessions, measureStartupSample } from '../features/browserDiagnosticsSummary.js';
+import { fasterStartupSaving, summarizeStartupSessions, measureStartupSample } from '../features/browserDiagnosticsSummary.js';
 import { BROWSER_DIAGNOSTICS_KEY, BrowserDiagnosticRecorder } from '../features/browserDiagnostics.js';
 
 function event(name, outcome, relativeMs, quality = 'observed') {
@@ -47,41 +47,59 @@ class MemoryStorage {
   removeItem(key) { this.values.delete(key); }
 }
 
-describe('bounded local startup summary', () => {
-  test('empty and unavailable storage are reported without inventing timings', () => {
-    const empty = summarizeStartupSessions({ sessions: [], status: 'empty' });
-    assert.match(empty, /Startup summary · local browser scope/);
-    assert.match(empty, /Recording: Off/);
-    assert.match(empty, /No browser startup sample is available yet/);
-    assert.match(empty, /Valid startup duration for latest sample: unavailable/);
-    assert.match(empty, /Actual readiness mode: not recorded/);
-    assert.doesNotMatch(empty, /0\.0 ms|Median|Observed difference|cold|warm/i);
+/** Words from the inside of YTArk that say nothing to a viewer. */
+const JARGON = /monotonic|resolver|probe|p95|median|readiness|cadence|sample|userscript/i;
+const summarize = (sessions, options = {}) => {
+  const text = summarizeStartupSessions({ sessions, ...options });
+  const lines = text.split('\n');
+  assert.ok(lines.length <= 3, text);
+  assert.ok(lines.every(line => line.length <= 150), text);
+  assert.doesNotMatch(text, JARGON);
+  return text;
+};
+const matched = (id, faster, durationMs, extra = {}) => {
+  const launch = sample(id, { mode: faster ? 'faster' : 'normal-disabled', durationMs, ...extra });
+  Object.assign(launch.context, { bundleVersion: '5.1.0', baseTag: 'v2.0.3', scriptTag: 's55', startupDestination: 'none', reloadHomeOnStartup: true });
+  return launch;
+};
 
-    const unavailable = summarizeStartupSessions({ sessions: [], status: 'unavailable', recordingEnabled: true });
-    assert.match(unavailable, /Recording: On/);
-    assert.match(unavailable, /Local browser diagnostic storage is unavailable/);
-    assert.doesNotMatch(unavailable, /0\.0 ms|Median|Observed difference/);
+describe('bounded local startup summary', () => {
+  test('says what to do when there is nothing to show, and never invents a time', () => {
+    assert.equal(summarize([]), 'No start timed yet. Turn on Recording, restart YTArk and look here again.');
+    assert.equal(summarize([], { recordingEnabled: true }), 'No start timed yet. Please restart YTArk and look here again.');
+    assert.match(summarize([], { status: 'unavailable' }), /doesn't let YTArk save/);
+    assert.match(summarize([], { status: 'corrupt' }), /can't be read/);
+    assert.match(summarize([sample('p', { capture: 'partial', status: 'active', readiness: null, missingEnd: true })]), /^Recording was turned on after YTArk had started/);
+    assert.match(summarize([sample('t', { readinessTimeout: true })]), /^The last start didn't finish/);
+    assert.match(summarize([sample('i', { readiness: 'interrupted', status: 'interrupted' })]), /^The last start was cut short/);
+    assert.match(summarize([sample('n', { navigation: 'failed', readiness: null })]), /Launch to couldn't be opened/);
+    for (const launch of [sample('x', { truncated: true }), sample('y', { clockQuality: 'degraded' }), sample('z', { durationMs: 0 })]) {
+      assert.doesNotMatch(summarize([launch]), /\d+ ms/);
+    }
   });
 
-  test('reports the latest sample result, a valid monotonic launch duration, saved preference and actual mode', () => {
-    const launch = sample('launch-fast', { mode: 'faster', durationMs: 321.4, fasterStartup: true });
-    const summary = summarizeStartupSessions({ sessions: [launch], recordingEnabled: true });
-    assert.match(summary, /Recording: On/);
-    assert.match(summary, /Latest sample: Launch · complete/);
-    assert.match(summary, /Latest result: Startup readiness completed\./);
-    assert.match(summary, /Valid startup duration for latest sample: 321\.4 ms \(monotonic browser clock\)/);
-    assert.match(summary, /Faster startup preference: On\. Actual readiness mode: Faster cadence\./);
-    assert.match(summary, /userscript evaluation → YTArk controls ready/);
-    assert.doesNotMatch(summary, /cold|warm|group|cohort|Median|Observed difference/i);
+  test('leads with the time, in the measure earlier versions used, and whether Faster startup was on', () => {
+    const lines = summarize([sample('fast', { mode: 'faster', durationMs: 91.9 })]).split('\n');
+    assert.equal(lines[0], 'YTArk started in 92 ms.');
+    assert.equal(lines[1], 'Faster startup was on. To see what it saves, turn it off for one start and look here again.');
+    assert.equal(lines[2], "This is YTArk's own part, not the whole app launch.");
+    assert.match(summarize([sample('slow', { durationMs: 337.1 })]), /^YTArk started in 337 ms\.\nFaster startup was off\. To see what it saves, turn it on/);
+    assert.match(summarize([sample('fb', { mode: 'faster', fallback: true })]), /this start was slow, so YTArk took the careful way/);
+    assert.match(summarize([sample('ni', { mode: 'normal-interrupted', fasterStartup: true })]), /skipped this start, because the one before was cut short/);
+  });
 
-    const interruptedFaster = sample('interrupted-faster', {
-      mode: 'normal-interrupted', fasterStartup: true,
-    });
-    const interruptedSummary = summarizeStartupSessions({ sessions: [interruptedFaster] });
-    assert.match(interruptedSummary, /Faster startup preference: On/);
-    assert.match(interruptedSummary, /Actual readiness mode: Normal cadence \(previous Faster launch interrupted\)/);
-    const fallback = summarizeStartupSessions({ sessions: [sample('fallback', { mode: 'faster', fallback: true })] });
-    assert.match(fallback, /Actual readiness mode: Faster cadence, then normal fallback/);
+  test('compares only launches of the same version with the same settings', () => {
+    const on = matched('on', true, 92); const off = matched('off', false, 337);
+    assert.match(summarize([on, off]), /Faster startup was on\. It saves about 245 ms \(1 start with it, 1 without\)\./);
+    assert.match(summarize([off, on]), /Faster startup was off\. It would save about 245 ms/);
+    assert.match(summarize([on, matched('o1', false, 90)]), /It made no difference so far/);
+    const several = [on, matched('a', true, 100), matched('b', true, 900), off, matched('c', false, 340)];
+    assert.match(summarize(several), /It saves about 237 ms \(3 starts with it, 2 without\)/, 'one slow launch does not decide it');
+    const other = matched('v', false, 337); other.context.scriptTag = 's54';
+    const partial = matched('p', false, 337, { capture: 'partial' });
+    const fell = matched('f', false, 337, { mode: 'faster', fallback: true });
+    assert.equal(fasterStartupSaving([on, other, partial, fell], on), null);
+    assert.match(summarize([on, other, partial, fell]), /To see what it saves/);
   });
 
   test('rejects incomplete, partial, truncated, timed-out, invalid-clock and ambiguous intervals', () => {
@@ -105,9 +123,7 @@ describe('bounded local startup summary', () => {
     assert.match(reason('timeout'), /timed out or was interrupted/);
     assert.match(reason('truncated'), /Event limit reached/);
     assert.match(reason('date-clock'), /monotonic browser clock/);
-    const summary = summarizeStartupSessions({ sessions: invalids });
-    assert.match(summary, /Valid startup duration for latest sample: unavailable/);
-    assert.doesNotMatch(summary, /Valid startup duration for latest sample: \d|0\.0 ms/);
+    assert.doesNotMatch(summarize(invalids), /\d+ ms/);
   });
 
   test('a completed startup survives the five-minute session and a later interruption', () => {
@@ -123,8 +139,7 @@ describe('bounded local startup summary', () => {
     }
     const replaced = measureStartupSample(sample('replaced', { status: 'replaced' }));
     assert.equal(replaced.measured, false, 'a replaced capture is not a launch measurement');
-    const summary = summarizeStartupSessions({ sessions: [interruptedLater] });
-    assert.match(summary, /Valid startup duration for latest sample: 100\.0 ms/);
+    assert.match(summarize([interruptedLater]), /^YTArk started in 100 ms\./);
   });
 
   test('reports the latest sample rather than borrowing a valid interval from an older sample', () => {
@@ -135,24 +150,7 @@ describe('bounded local startup summary', () => {
     const previousLaunch = sample('older-valid-launch', {
       mode: 'faster', durationMs: 87.5, fasterStartup: true,
     });
-    const summary = summarizeStartupSessions({ sessions: [latestPartial, previousLaunch] });
-    assert.match(summary, /Latest sample: Partial · active/);
-    assert.match(summary, /Latest result: Sample is still recording/);
-    assert.match(summary, /Valid startup duration for latest sample: unavailable \(Partial sample; not a launch capture\.\)/);
-    assert.match(summary, /Faster startup preference: Off\. Actual readiness mode: Normal cadence \(Faster startup off\)/);
-    assert.doesNotMatch(summary, /87\.5 ms|Faster startup preference: On/);
-    assert.doesNotMatch(summary, /difference|median|group|cohort/i);
-  });
-
-  test('describes readiness and navigation outcomes, including cancellation, instead of guessing completion', () => {
-    const cancelled = summarizeStartupSessions({ sessions: [sample('cancelled', { navigation: 'cancelled', readiness: null })] });
-    assert.match(cancelled, /Startup navigation was cancelled by input/);
-    const failed = summarizeStartupSessions({ sessions: [sample('failed', { navigation: 'failed', readiness: null })] });
-    assert.match(failed, /Startup navigation failed/);
-    const interrupted = summarizeStartupSessions({ sessions: [sample('interrupted-result', {
-      status: 'interrupted', readiness: 'interrupted',
-    })] });
-    assert.match(interrupted, /Startup readiness was interrupted/);
+    assert.doesNotMatch(summarize([latestPartial, previousLaunch]), /\d+ ms|Faster startup was/);
   });
 
   test('reads existing schema-1 samples and ignores their retired user labels', () => {
@@ -163,10 +161,7 @@ describe('bounded local startup summary', () => {
     const recorder = new BrowserDiagnosticRecorder({ storage, enabled: false });
     const summary = recorder.startupSummary();
     assert.equal(storage.reads, 2, 'history and active draft are read only for the explicit summary request');
-    assert.match(summary, /Latest sample: Launch · complete/);
-    assert.match(summary, /Valid startup duration for latest sample: 145\.2 ms/);
-    assert.match(summary, /Faster startup preference: Off/);
-    assert.match(summary, /Actual readiness mode: Normal cadence \(Faster startup off\)/);
+    assert.match(summary, /^YTArk started in 145 ms\.\nFaster startup was off\./);
     assert.doesNotMatch(summary, /startupComparisonKind|cold|warm/i);
     assert.equal(recorder.status, 'off', 'reading a saved sample never enables recording');
   });
@@ -177,10 +172,9 @@ describe('bounded local startup summary', () => {
     hostile.context.fasterStartup = '<img onerror=alert(1)>';
     hostile.events[2].outcome = 'https://secret.example/token=abc';
     const summary = summarizeStartupSessions({ sessions: [hostile] });
-    assert.match(summary, /Latest sample: Launch · invalid/);
-    assert.match(summary, /Faster startup preference: Unavailable\. Actual readiness mode: unavailable/);
+    assert.match(summary, /Whether Faster startup was used is not known/);
     assert.doesNotMatch(summary, /<script|<img|secret\.example|token=abc|alert\(1\)/);
-    assert.ok(summary.length < 2000, 'summary output is bounded');
+    assert.ok(summary.length < 400, 'summary output is bounded');
   });
 
   test('bounds session and event work and rejects malformed direct inputs', () => {
@@ -192,32 +186,8 @@ describe('bounded local startup summary', () => {
     assert.equal(measureStartupSample(malformed).measured, false);
 
     const sessions = Array.from({ length: 22 }, (_, index) => sample(`session-${index}`, { durationMs: 100 + index }));
-    const summary = summarizeStartupSessions({ sessions });
-    assert.match(summary, /Latest sample: Launch · complete/);
-    assert.doesNotMatch(summary, /Median|Observed difference|all 22/);
+    assert.match(summarize(sessions), /^YTArk started in 100 ms\./);
   });
-});
-
-test('interactive readiness differs from controls mounting and comparisons match build and route', async () => {
-  const { measureInteractiveStartup, startupComparison } = await import('../features/browserDiagnosticsSummary.js');
-  const complete = (id, faster, duration) => {
-    const s = sample(id, { durationMs: 50, mode: faster ? 'faster' : 'normal-disabled', fasterStartup: faster });
-    Object.assign(s.context, { bundleVersion: '4.4.0', baseTag: 'v2.0.3', scriptTag: 's45', startupDestination: 'none', reloadHomeOnStartup: true });
-    s.events.find(e => e.event === 'startup-readiness-complete').relativeMs = 10 + duration;
-    return s;
-  };
-  const valid = [complete('n1', false, 500), complete('n2', false, 600), complete('n3', false, 700),
-    complete('f1', true, 100), complete('f2', true, 200), complete('f3', true, 300)];
-  assert.equal(measureInteractiveStartup(valid[0]).durationMs, 500);
-  const result = startupComparison(valid, valid[0]);
-  assert.match(result, /Normal: n=3, median 600.0 ms, p95 700.0 ms/);
-  assert.match(result, /Faster: n=3, median 200.0 ms, p95 300.0 ms/);
-  const foreign = complete('other-build', true, 1); foreign.context.scriptTag = 's46';
-  const partial = complete('partial', true, 1); partial.capture = 'partial';
-  const fallback = complete('fallback', true, 1); fallback.events.push(event('startup-readiness-mode', 'normal-fallback', 50));
-  const insufficient = startupComparison([...valid.slice(0, 5), foreign, partial, fallback], valid[0]);
-  assert.match(insufficient, /3 normal \/ 2 Faster/);
-  assert.doesNotMatch(insufficient, /median|p95/);
 });
 
 test('tells what passed before YTArk could run, and whether the script was downloaded', async () => {
@@ -230,11 +200,12 @@ test('tells what passed before YTArk could run, and whether the script was downl
     recordScriptArrival(recorder, perf({ name: 'https://example.invalid/r@s55/userScript.js#v=0001', ...entry }));
     const launch = sample('launch', { mode: 'faster', durationMs: 50, fasterStartup: true });
     launch.events.push(...events);
-    return summarizeStartupSessions({ sessions: [launch], recordingEnabled: true });
+    return summarize([launch], { recordingEnabled: true });
   };
-  assert.match(summary({ duration: 812.3, transferSize: 90_000, decodedBodySize: 400_000 }), /Before YTArk could run: 4321\.0 ms of YouTube's page loading, including 812\.3 ms for YTArk's script, downloaded\./);
-  assert.match(summary({ duration: 12, transferSize: 0, decodedBodySize: 400_000 }), /12\.0 ms for YTArk's script, from the TV's saved copy\./);
-  assert.match(summary({ duration: 12, transferSize: 0, decodedBodySize: 0 }), /12\.0 ms for YTArk's script\./);
+  const before = "Before that, YouTube's page loaded for 4.3 s. Android's own launch time isn't included.";
+  assert.ok(summary({ duration: 812.3, transferSize: 90_000, decodedBodySize: 400_000 }).endsWith(`${before} YTArk's script was downloaded this time.`));
+  assert.ok(summary({ duration: 12, transferSize: 0, decodedBodySize: 400_000 }).endsWith(`${before} YTArk's script was already on the TV.`));
+  assert.ok(summary({ duration: 12, transferSize: 0, decodedBodySize: 0 }).endsWith(before));
   recorder.active = null; events.length = 0;
   recordScriptArrival(recorder, perf({ name: 'x/userScript.js', duration: 1 }));
   assert.equal(events.length, 0, 'nothing is read while recording is off');

@@ -47,8 +47,7 @@ describe('About diagnostics navigation, four-row scope and focus restoration', (
       'ytark-diagnostics-startup-summary', 'ytark-diagnostics-clear',
     ]);
     assert.match(rowSubtitle(findRow(panel, 'Recording')), /^Off/);
-    assert.match(rowSubtitle(findRow(panel, 'Startup summary')), /No sample/);
-    assert.match(rowSubtitle(findRow(panel, 'Startup summary')), /unavailable/i);
+    assert.match(rowSubtitle(findRow(panel, 'Startup summary')), /^No start timed yet\. Turn on Recording/);
     assert.equal(actionFromRow(findRow(panel, 'Android updater')).action, 'YTARK_NATIVE_UPDATES_OPEN');
     assert.equal(actionFromRow(findRow(panel, 'Recording')).action, 'YTARK_DIAGNOSTICS_SET');
     assert.equal(actionFromRow(findRow(panel, 'Startup summary')).action, 'YTARK_DIAGNOSTICS_STARTUP_SUMMARY');
@@ -84,11 +83,7 @@ describe('About diagnostics navigation, four-row scope and focus restoration', (
     assert.ok(summaryRows.length <= 24, 'native summary row count is bounded');
     assert.ok(summaryRows.every(line => line.length <= 88), 'long native text is word-wrapped without CSS');
     const summaryText = summaryRows.join('\n');
-    assert.match(summaryText, /Recording: On/);
-    assert.match(summaryText, /Latest sample: Partial · active/);
-    assert.match(summaryText, /Latest result: Sample is still recording/);
-    assert.match(summaryText, /Actual readiness mode:/);
-    assert.match(summaryText, /not Android app start/);
+    assert.match(summaryText.replace(/\n/g, ' '), /^Recording was turned on after YTArk had started\. To time a start, restart YTArk and look here again\.$/);
     const back = dismissalCommands(summary);
     assert.equal(back[0].signalAction.signal, 'POPUP_BACK');
     assert.equal(back[1].customAction.action, 'YTARK_DEFERRED');
@@ -133,15 +128,11 @@ describe('About diagnostics navigation, four-row scope and focus restoration', (
     actions.handleYtarkAction('YTARK_PANEL_SHOW', { id: 'about.diagnostics' });
     const panel = lastModal(recorded, 'ytark-panel-about.diagnostics');
     const startupRow = findRow(panel, 'Startup summary');
-    assert.match(rowSubtitle(startupRow), /Launch · complete/);
-    assert.match(rowSubtitle(startupRow), /145\.2 ms/);
+    assert.equal(rowSubtitle(startupRow), 'YTArk started in 145 ms.');
     const startupAction = actionFromRow(startupRow);
     actions.handleYtarkAction(startupAction.action, startupAction.parameters);
     const summary = modalItems(lastModal(recorded, 'ytark-browser-startup-summary')).map(messageText).join(' ');
-    assert.match(summary, /Recording: Off/);
-    assert.match(summary, /Valid startup duration for latest sample: 145\.2 ms/);
-    assert.match(summary, /Faster startup preference: Off/);
-    assert.match(summary, /Actual readiness mode: Normal cadence \(Faster startup off\)/);
+    assert.match(summary, /YTArk started in 145 ms\. Faster startup was off\./);
     assert.doesNotMatch(summary, /startupComparisonKind|cold|warm/i);
     assert.equal(browser.status, 'off', 'opening a summary never enables collection');
   });
@@ -156,9 +147,9 @@ describe('About diagnostics navigation, four-row scope and focus restoration', (
     actions.handleYtarkAction(clearAction.action, clearAction.parameters);
     const confirm = lastModal(recorded, 'ytark-browser-diagnostics-clear-confirm');
     assert.ok(confirm);
-    assert.equal(header(confirm).subtitle, 'Only local browser samples are removed');
-    assert.match(messageText(modalItems(confirm)[0]), /Settings, cookies, accounts, playback state/);
-    assert.match(messageText(modalItems(confirm)[0]), /Android updater data are not changed/);
+    assert.equal(header(confirm).subtitle, 'Removes the saved start times and samples. Settings, accounts and downloads stay.');
+    assert.deepEqual(modalItems(confirm).map(rowTitle), ['Clear diagnostic data', 'Cancel'], 'no text row that could cover them');
+    assert.equal(selectedIndex(confirm), 1, 'Cancel is selected');
     const cancel = findRow(confirm, 'Cancel');
     await press(resolve.default, cancel);
     const afterCancel = lastModal(recorded, 'ytark-panel-about.diagnostics');

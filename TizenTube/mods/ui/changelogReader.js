@@ -238,8 +238,7 @@ export function showReleaseQr(version) {
   const qr = qrCodeDataUrl(url);
   const items = [overlayMessageRenderer(tx(
     'ytark.changelog.qrMessage',
-    'Scan the QR code to open the official release page on your phone: {{url}}',
-    { url },
+    'Scan with your phone to open the release page.',
   ))];
   if (qr) items.push(QrCodeRenderer(qr));
   return showModal(

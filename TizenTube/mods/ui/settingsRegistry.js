@@ -215,18 +215,7 @@ function aboutPanel() {
 function aboutDiagnosticsPanel(options = {}) {
   const enabled = configRead('recordBrowserDiagnostics') === true;
   const recorderState = browserDiagnostics.status;
-  const summary = browserDiagnostics.startupSummary().split('\n');
-  const line = prefix => summary.find(value => value.startsWith(prefix)) || '';
-  const sample = line('Latest sample:').replace(/^Latest sample:\s*/, '').replace(/\.$/, '') || 'No saved sample';
-  const durationDetail = line('Interactive readiness:')
-    .replace(/^Interactive readiness:\s*/, '').replace(/\.$/, '');
-  const duration = durationDetail.match(/^\d+(?:\.\d+)? ms/)?.[0] || 'duration unavailable';
-  const modeText = line('Faster startup preference:');
-  const actualMode = modeText.includes('Actual readiness mode:')
-    ? modeText.split('Actual readiness mode:').slice(1).join('Actual readiness mode:').replace(/\.$/, '').trim()
-    : 'not recorded';
-  const result = line('Latest result:').replace(/^Latest result:\s*/, '').replace(/\.$/, '') || 'No result recorded';
-  const summarySubtitle = `${sample} · ${duration} · actual ${actualMode} · ${result}`;
+  const summarySubtitle = browserDiagnostics.startupSummary().split('\n')[0];
   const makeRow = (id, title, subtitle, icon, action, parameters = {}) => {
     const row = buttonItem({ title, subtitle }, { icon }, [custom(action, parameters)]);
     row.compactLinkRenderer.itemId = `ytark-diagnostics-${id}`;
@@ -236,20 +225,20 @@ function aboutDiagnosticsPanel(options = {}) {
     makeRow('android', 'Android updater', 'Open native update, install-permission and Android diagnostics controls.',
       'SYSTEM_UPDATE', 'YTARK_NATIVE_UPDATES_OPEN'),
     makeRow('recording', 'Recording', enabled
-      ? (recorderState === 'recording' ? 'On · a browser sample is recording.' : 'On · no sample is active.')
-      : 'Off · no browser measurements are being collected.',
+      ? (recorderState === 'recording' ? 'On · recording now.' : 'On · times the next start.')
+      : 'Off · turn on to time the next start.',
       enabled ? 'STOP' : 'PLAY_ARROW', 'YTARK_DIAGNOSTICS_SET',
       { enabled: !enabled, returnFocusIndex: 1 }),
     makeRow('startup-summary', 'Startup summary', summarySubtitle,
       'ASSESSMENT', 'YTARK_DIAGNOSTICS_STARTUP_SUMMARY', { returnFocusIndex: 2 }),
-    makeRow('clear', 'Clear diagnostic data', 'Remove saved browser samples only; settings and accounts are unchanged.',
+    makeRow('clear', 'Clear diagnostic data', 'Removes saved samples only. Settings and accounts stay.',
       'DELETE', 'YTARK_DIAGNOSTICS_CLEAR_CONFIRM', { returnFocusIndex: 3 }),
   ];
   const requested = Number(options.focusIndex);
   const selectedIndex = Number.isInteger(requested) && requested >= 0 && requested < items.length ? requested : 1;
   return {
     title: 'Diagnostics',
-    subtitle: 'Browser measurements stay on this device · Android updater is separate',
+    subtitle: 'Measurements stay on this TV',
     content: overlayPanelItemListRenderer(items, selectedIndex),
   };
 }

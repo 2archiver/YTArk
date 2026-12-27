@@ -253,6 +253,7 @@ function returnToDiagnosticsCommands(focusIndex = 1) {
   })];
 }
 
+/** Text as rows of one line each: a row in a panel has a fixed height, so a longer text runs over the rows below it. */
 function boundedNativeTextRows(raw, maxChars = 88, maxRows = 24) {
   const text = String(raw || '').slice(0, 2048);
   const rows = [];
@@ -282,7 +283,7 @@ export function showBrowserStartupSummary(parameters = {}) {
   const focusIndex = Number.isInteger(Number(parameters.returnFocusIndex))
     ? Number(parameters.returnFocusIndex) : 2;
   return showModal(
-    { title: 'Startup summary', subtitle: 'Local browser measurements · no cross-clock comparisons' },
+    { title: 'Startup summary', subtitle: 'The last time YTArk started. Stays on this TV.' },
     content,
     'ytark-browser-startup-summary',
     false,
@@ -294,21 +295,20 @@ export function showBrowserDiagnosticsClearConfirm(parameters = {}) {
   const focusIndex = Number.isInteger(Number(parameters.returnFocusIndex))
     ? Number(parameters.returnFocusIndex) : 3;
   const rows = [
-    overlayMessageRenderer('Clear only saved YTArk browser diagnostic samples and the active browser sample. Settings, cookies, accounts, playback state, app cache, downloads and Android updater data are not changed.'),
     (() => {
       const row = buttonItem({ title: 'Clear diagnostic data', subtitle: 'This cannot be undone.' }, { icon: 'DELETE' },
         [POPUP_BACK, deferred('YTARK_DIAGNOSTICS_CLEAR', { returnFocusIndex: focusIndex })]);
       row.compactLinkRenderer.itemId = 'ytark-diagnostics-clear-confirm';
       return row;
     })(),
-    buttonItem({ title: 'Cancel', subtitle: 'Keep the saved browser samples' }, { icon: 'CLOSE' },
+    buttonItem({ title: 'Cancel', subtitle: 'Keep the saved samples' }, { icon: 'CLOSE' },
       [POPUP_BACK, deferred('YTARK_PANEL_SHOW', {
         id: 'about.diagnostics', update: true, focusIndex,
       })]),
   ];
   return showModal(
-    { title: 'Clear diagnostic data?', subtitle: 'Only local browser samples are removed' },
-    overlayPanelItemListRenderer(rows, 2),
+    { title: 'Clear diagnostic data?', subtitle: 'Removes the saved start times and samples. Settings, accounts and downloads stay.' },
+    overlayPanelItemListRenderer(rows, 1),
     'ytark-browser-diagnostics-clear-confirm',
     false,
     { onDismiss: returnToDiagnosticsCommands(focusIndex), settingsInputOwner: true },
@@ -343,17 +343,19 @@ export function showResetConfirm(menuId) {
   const scope = resetScope(menuId);
   if (!scope) return null;
   const items = [
-    overlayMessageRenderer(`${tx('ytark.reset.listIntro', 'These settings return to their defaults:')}\n${scope.lines.join('\n')}`),
     buttonItem({ title: tx('ytark.reset.confirm', 'Reset') }, { icon: 'UNDO' },
       [POPUP_BACK, custom('YTARK_RESET_SECTION', { menuId })]),
     buttonItem({ title: tx('ytark.reset.cancel', 'Cancel') }, { icon: 'CLOSE' }, [POPUP_BACK]),
+    // One row per setting, under the buttons: a long list can't cover them.
+    ...[tx('ytark.reset.listIntro', 'These settings return to their defaults:'), ...scope.lines]
+      .flatMap(line => boundedNativeTextRows(line, 48)).map(line => overlayMessageRenderer(line)),
   ];
   return showModal(
     {
       title: tx('ytark.reset.confirmTitle', 'Reset {{section}}?', { section: scope.node.title }),
       subtitle: tx('ytark.reset.confirmScope', 'Only these YTArk settings change. Your Google account, app data and other settings stay as they are.'),
     },
-    overlayPanelItemListRenderer(items, 2),
+    overlayPanelItemListRenderer(items, 1),
     'ytark-reset-confirm',
     false,
     { settingsInputOwner: true },

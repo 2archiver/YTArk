@@ -42,19 +42,6 @@ function safeSession(session) {
   };
 }
 
-function actualReadinessMode(session) {
-  const modes = session.events.filter(event => event.event === 'startup-readiness-mode');
-  if (!modes.length) return 'not recorded';
-  const initial = modes[0].outcome;
-  const fallback = modes.slice(1).some(event => event.outcome === 'normal-fallback');
-  if (initial === 'faster') return fallback ? 'Faster cadence, then normal fallback' : 'Faster cadence';
-  if (initial === 'normal-disabled') return 'Normal cadence (Faster startup off)';
-  if (initial === 'normal-interrupted') return 'Normal cadence (previous Faster launch interrupted)';
-  if (initial === 'normal-storage-unavailable') return 'Normal cadence (startup storage unavailable)';
-  if (initial === 'normal-fallback') return 'Normal cadence after Faster startup fallback';
-  return 'unavailable';
-}
-
 function startupMeasurement(input) {
   const session = safeSession(input);
   if (!session) return { session: null, measured: false, reason: 'Sample is invalid or unsupported.' };
@@ -94,136 +81,87 @@ function startupMeasurement(input) {
     session,
     measured: true,
     durationMs: end.relativeMs - start.relativeMs,
-    mode: actualReadinessMode(session),
-    preference: session.context.fasterStartup,
   };
 }
 
-function completionResult(session) {
-  if (!session) return 'No sample is saved.';
-  if (session.truncated === true || session.status === 'truncated') return 'Stopped at the event limit.';
-  const readiness = [...session.events].reverse().find(event => [
-    'startup-readiness-complete', 'startup-readiness-timeout', 'startup-readiness-interrupted',
-  ].includes(event.event));
-  if (readiness?.event === 'startup-readiness-complete') return 'Startup readiness completed.';
-  if (readiness?.event === 'startup-readiness-timeout') return 'Startup readiness timed out.';
-  if (readiness?.event === 'startup-readiness-interrupted') return 'Startup readiness was interrupted.';
-  const navigation = [...session.events].reverse().find(event => [
-    'startup-navigation-cancelled', 'startup-navigation-failed', 'startup-navigation-dispatched',
-    'startup-navigation-skipped',
-  ].includes(event.event));
-  if (navigation?.event === 'startup-navigation-skipped') return 'Startup navigation was skipped because Home was already open.';
-  if (navigation?.event === 'startup-navigation-cancelled') return 'Startup navigation was cancelled by input.';
-  if (navigation?.event === 'startup-navigation-failed') return 'Startup navigation failed.';
-  if (navigation?.event === 'startup-navigation-dispatched') return 'Startup navigation was dispatched.';
-  if (session.status === 'active') return 'Sample is still recording.';
-  if (session.status === 'complete') return 'Sample completed; readiness result was not recorded.';
-  if (session.status === 'interrupted') return 'Sample was interrupted.';
-  if (session.status === 'replaced') return 'Sample was replaced by a later capture.';
-  return `Sample result: ${String(session.status)}.`;
-}
+const COMPARED = ['bundleVersion', 'baseTag', 'scriptTag', 'startupDestination', 'reloadHomeOnStartup'];
+const readinessModes = session => session.events.filter(event => event.event === 'startup-readiness-mode').map(event => event.outcome);
+const middle = values => values.slice().sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)];
 
-function sampleLabel(session) {
-  if (!session) return 'No sample';
-  return `${session.capture === 'launch' ? 'Launch' : 'Partial'} · ${String(session.status)}`;
-}
-
-function preferenceText(value) {
-  return value === true ? 'On' : value === false ? 'Off' : 'Unavailable';
-}
-
-function storageMessage(status) {
-  if (status === 'unavailable') return 'Local browser diagnostic storage is unavailable.';
-  if (status === 'corrupt' || status === 'oversized' || status === 'future-schema') {
-    return 'Saved samples are unreadable, oversized, or use an unsupported schema; no timing is shown.';
-  }
-  return 'No browser startup sample is available yet.';
-}
-
-/** Readiness includes resolver and startup navigation; controls mounting alone
- * can finish earlier. Neither interval is Android launch or first video frame. */
-export function measureInteractiveStartup(input) {
-  const measurement = startupMeasurement(input);
-  if (!measurement.measured) return measurement;
-  const events = measurement.session.events;
-  const start = events.find(event => event.event === START_EVENT);
-  const end = events.find(event => event.event === 'startup-readiness-complete');
-  if (!end || end.quality !== 'observed' || !Number.isFinite(end.relativeMs)
-      || end.relativeMs < start.relativeMs || end.relativeMs - start.relativeMs > MAX_INTERVAL_MS) {
-    return { measured: false, reason: 'Interactive readiness timing is unavailable.' };
-  }
-  return { ...measurement, durationMs: end.relativeMs - start.relativeMs };
-}
-function percentile(values, fraction) {
-  const sorted = values.slice().sort((a, b) => a - b);
-  return sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)];
-}
-export function startupComparison(inputs, reference) {
+/**
+ * What Faster startup saves: the middle of up to five recent launches with it on
+ * and with it off, of the same version and with the same settings. Launches that
+ * fell back to the careful way count for neither. Null without both kinds.
+ */
+export function fasterStartupSaving(inputs, reference) {
   const context = safeSession(reference)?.context;
-  const keys = ['bundleVersion', 'baseTag', 'scriptTag', 'startupDestination', 'reloadHomeOnStartup'];
-  if (!context || keys.some(key => context[key] === null)) return 'Local comparison: waiting for matched launch samples.';
-  const groups = { normal: [], faster: [] };
+  if (!context || COMPARED.some(key => context[key] === null)) return null;
+  const on = []; const off = [];
   for (const input of inputs.slice(0, MAX_RETAINED_SESSIONS)) {
-    const measured = measureInteractiveStartup(input);
-    if (!measured.measured || keys.some(key => measured.session.context[key] !== context[key])) continue;
-    const modes = measured.session.events.filter(event => event.event === 'startup-readiness-mode');
-    // Fallback, interrupted and partial runs must never count as successful Faster launches.
+    const { measured, session, durationMs } = startupMeasurement(input);
+    if (!measured || COMPARED.some(key => session.context[key] !== context[key])) continue;
+    const modes = readinessModes(session);
     if (modes.length !== 1) continue;
-    const group = modes[0].outcome === 'faster' && measured.preference === true ? 'faster'
-      : modes[0].outcome === 'normal-disabled' && measured.preference === false ? 'normal' : null;
-    if (group && groups[group].length < 5) groups[group].push(measured.durationMs);
+    const group = modes[0] === 'faster' ? on : modes[0] === 'normal-disabled' ? off : null;
+    if (group && group.length < 5) group.push(durationMs);
   }
-  if (groups.normal.length < 3 || groups.faster.length < 3) {
-    return `Local comparison: ${groups.normal.length} normal / ${groups.faster.length} Faster matched launches; record at least 3 of each.`;
-  }
-  return ['Local comparison (same build and startup destination; recent launches):',
-    ...['normal', 'faster'].map(group => `${group === 'normal' ? 'Normal' : 'Faster'}: n=${groups[group].length}, median ${percentile(groups[group], 0.5).toFixed(1)} ms, p95 ${percentile(groups[group], 0.95).toFixed(1)} ms.`),
-    'Browser readiness only; app caching and network conditions can affect these observations.',
-  ].join('\n');
+  return on.length && off.length ? { on: on.length, off: off.length, savedMs: middle(off) - middle(on) } : null;
 }
 
-/** Compact, bounded native-overlay summary; no user labels or cross-sample arithmetic. */
-export function summarizeStartupSessions({
-  sessions = [], status = 'empty', recordingEnabled = false, activeRecording = false,
-} = {}) {
-  const cleanSessions = Array.isArray(sessions)
-    ? sessions.slice(0, MAX_RETAINED_SESSIONS).map(safeSession).filter(Boolean) : [];
-  const latest = cleanSessions[0] || null;
-  const latestMeasurement = latest ? startupMeasurement(latest) : null;
-  const mode = latest ? actualReadinessMode(latest) : 'not recorded';
-  const preference = latest ? latest.context.fasterStartup : null;
-  const lines = [
-    'Startup summary · local browser scope',
-    `Recording: ${recordingEnabled ? 'On' : 'Off'}${recordingEnabled ? (activeRecording ? ' · sample active' : ' · no active sample') : ''}.`,
-    `Latest sample: ${sampleLabel(latest)}.`,
-    `Latest result: ${completionResult(latest)}`,
-    latestMeasurement?.measured
-      ? `Valid startup duration for latest sample: ${latestMeasurement.durationMs.toFixed(1)} ms (monotonic browser clock).`
-      : `Valid startup duration for latest sample: unavailable${latestMeasurement ? ` (${latestMeasurement.reason})` : ''}.`,
-    `Faster startup preference: ${preferenceText(preference)}. Actual readiness mode: ${mode}.`,
-    'Scope: userscript evaluation → YTArk controls ready (not Android app start); local only, nothing is sent automatically.',
-  ];
-  if (!latest) lines.splice(2, 0, storageMessage(status));
-  const interactive = latest ? measureInteractiveStartup(latest) : null;
-  lines.push(interactive?.measured
-    ? `Interactive readiness: ${interactive.durationMs.toFixed(1)} ms (includes resolver and startup navigation).`
-    : 'Interactive readiness: unavailable.');
-  if (latest) {
-    const before = latest.events.find(event => event.event === 'startup-page-to-script' && event.valueMs !== null);
-    const script = latest.events.find(event => event.event === 'startup-script-load' && event.valueMs !== null);
-    if (before) {
-      const source = { downloaded: ', downloaded', 'saved-copy': ", from the TV's saved copy" }[script?.outcome] || '';
-      lines.push(`Before YTArk could run: ${before.valueMs.toFixed(1)} ms of YouTube's page loading${script
-        ? `, including ${script.valueMs.toFixed(1)} ms for YTArk's script${source}` : ''}.`);
-    }
-    const count = name => {
-      const event = latest.events.find(item => item.event === name);
-      return event && /^\d{1,3}$/.test(event.outcome) ? event.outcome : 'unavailable';
-    };
-    lines.push(`Startup checks: ${count('startup-poll-count')} wake-ups; ${count('startup-probe-count')} resolver probes.`);
+const HOW_TO_TIME = 'restart YTArk and look here again.';
+
+/** Why there is no time to show, in words that say what to do. */
+function withoutTime(session, status, recordingEnabled) {
+  if (!session) {
+    if (status === 'unavailable') return "This TV doesn't let YTArk save start times.";
+    if (['corrupt', 'oversized', 'future-schema'].includes(status)) return "The saved start times can't be read. Clear diagnostic data, then try again.";
+    return `No start timed yet. ${recordingEnabled ? 'Please' : 'Turn on Recording,'} ${HOW_TO_TIME}`;
   }
-  lines.push(startupComparison(cleanSessions, latest));
-  return lines.slice(0, 15).join('\n');
+  if (session.capture !== 'launch') return `Recording was turned on after YTArk had started. To time a start, ${HOW_TO_TIME}`;
+  const happened = name => session.events.some(event => event.event === name);
+  if (happened('startup-readiness-timeout')) return "The last start didn't finish: part of YouTube's app never became ready.";
+  if (happened('startup-readiness-interrupted') || session.status === 'interrupted') return `The last start was cut short. To time one, ${HOW_TO_TIME}`;
+  if (happened('startup-navigation-failed')) return "The page set under Launch to couldn't be opened on the last start.";
+  if (session.status === 'active' && !happened('startup-readiness-complete')) return 'YTArk is still starting. Look again in a moment.';
+  return `The last start couldn't be timed. To try again, ${HOW_TO_TIME}`;
+}
+
+function fasterStartupLine(sessions, session) {
+  const modes = readinessModes(session);
+  if (modes[0] === 'normal-interrupted') return 'Faster startup skipped this start, because the one before was cut short.';
+  if (modes.includes('normal-fallback')) return 'Faster startup was on, but this start was slow, so YTArk took the careful way.';
+  const on = modes[0] === 'faster';
+  if (!on && modes[0] !== 'normal-disabled') return 'Whether Faster startup was used is not known.';
+  const saving = fasterStartupSaving(sessions, session);
+  const state = `Faster startup was ${on ? 'on' : 'off'}.`;
+  if (!saving) return `${state} To see what it saves, turn it ${on ? 'off' : 'on'} for one start and look here again.`;
+  const saved = Math.round(saving.savedMs);
+  const from = `(${saving.on} ${saving.on === 1 ? 'start' : 'starts'} with it, ${saving.off} without)`;
+  if (saved < 1) return `${state} It made no difference so far ${from}.`;
+  return `${state} It ${on ? 'saves' : 'would save'} about ${saved} ms ${from}.`;
+}
+
+/** What came before: the wait YTArk can't shorten, and whether its script had to be downloaded. */
+function beforeLine(session) {
+  const find = name => session.events.find(event => event.event === name && event.valueMs !== null);
+  const before = find('startup-page-to-script');
+  if (!before) return "This is YTArk's own part, not the whole app launch.";
+  const script = { downloaded: " YTArk's script was downloaded this time.", 'saved-copy': " YTArk's script was already on the TV." }[find('startup-script-load')?.outcome] || '';
+  return `Before that, YouTube's page loaded for ${(before.valueMs / 1000).toFixed(1)} s. Android's own launch time isn't included.${script}`;
+}
+
+/**
+ * The startup summary: at most three short lines. The first is the answer, and
+ * is also shown under the row in Diagnostics. The time is the one earlier
+ * versions called "valid startup duration", so it can be compared with theirs.
+ */
+export function summarizeStartupSessions({ sessions = [], status = 'empty', recordingEnabled = false } = {}) {
+  const clean = Array.isArray(sessions) ? sessions.slice(0, MAX_RETAINED_SESSIONS).map(safeSession).filter(Boolean) : [];
+  const latest = clean[0] || null;
+  const measurement = latest ? startupMeasurement(latest) : null;
+  if (!measurement?.measured) return withoutTime(latest, status, recordingEnabled);
+  return [`YTArk started in ${Math.round(measurement.durationMs)} ms.`,
+    fasterStartupLine(clean, latest), beforeLine(latest)].join('\n');
 }
 
 export function measureStartupSample(session) {

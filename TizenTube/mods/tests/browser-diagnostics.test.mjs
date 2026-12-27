@@ -131,8 +131,7 @@ test('launch capture writes only allowlisted local fields and names a launch ori
   assert.equal(saved.context.startupComparisonKind, undefined, 'retired user launch labels are neither stored nor displayed');
   assert.equal(saved.events[0].clock, 'performance');
   const summary = h.recorder.startupSummary();
-  assert.match(summary, /Scope: userscript evaluation/);
-  assert.match(summary, /not Android app start/);
+  assert.match(summary, /still starting/);
   assert.doesNotMatch(summary, /remote-handler|account|private\\.invalid|should-not-be-read|cold|warm/i);
   h.recorder.disable();
 });
@@ -151,7 +150,7 @@ test('partial capture, interrupted-draft recovery, retention and Clear are separ
   assert.equal(restarted.recorder.sessions[0].status, 'interrupted');
   assert.equal(restarted.recorder.sessions[0].capture, 'partial');
   assert.equal(restarted.recorder.active.capture, 'launch');
-  assert.match(restarted.recorder.startupSummary(), /Latest sample: Launch · active/);
+  assert.match(restarted.recorder.startupSummary(), /^YTArk is still starting/);
   restarted.recorder._finish('complete');
   restarted.runNextTimer(); // final persistence
   const historyBeforeDisable = storage.getItem(BROWSER_DIAGNOSTICS_KEY);
@@ -190,7 +189,7 @@ test('a later monotonic-clock rollback degrades the sample-level clock label', (
   h.setTime(9);
   assert.equal(h.recorder.record('controls-ready', 'observed', 'observed'), true);
   assert.equal(h.recorder.active.clockQuality, 'degraded');
-  assert.match(h.recorder.startupSummary(), /Valid startup duration for latest sample: unavailable/);
+  assert.doesNotMatch(h.recorder.startupSummary(), /\d+ ms/);
   h.recorder.disable();
 });
 

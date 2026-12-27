@@ -266,7 +266,7 @@ describe('legacy layout restore through the real command path', () => {
     const catalogBefore = JSON.stringify(configRead('ytSettingsCatalog'));
     resolveCommand({ customAction: { action: 'YTARK_YTS_RESTORE_CONFIRM', parameters: { refreshEditor: true } } });
     const confirm = lastModal(recorded, 'ytark-yt-settings-restore');
-    assert.match(JSON.stringify(confirm), /Google account and app data are not changed/);
+    assert.match(JSON.stringify(confirm), /No other setting changes/);
     await press(resolveCommand, findRow(confirm, 'Restore default layout'));
     assert.deepEqual(configRead('ytSettingsLayout'), layout.defaultLayout());
     assert.equal(configRead('enableAdBlock'), false, 'unrelated settings stay');

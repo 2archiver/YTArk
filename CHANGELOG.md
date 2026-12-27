@@ -48,10 +48,11 @@ Liquid Glass and OLED Black work again, and YTArk starts faster.
 ### Changed
 - **The TV now keeps YTArk's script.** The app asked for the script under a new address every time, so each launch downloaded and compiled all of it again before YTArk could do anything. It now keeps its copy until an update brings a new one.
 - **Faster startup is the normal start.** It is switched on once with this update, also if it was off, and you can still switch it off. It skips a fixed quarter-second wait and leaves optional sidebar work until after the start. A launch that goes slowly still falls back to the careful way.
-- **The startup summary in Diagnostics shows more:** how long YouTube's page was loading before YTArk could run, and whether YTArk's script was downloaded or came from the TV. The two existing timings are measured as before, so they can be compared with 5.0.
+- **A startup summary you can read at a glance.** Three short lines: how long YTArk took to start, whether Faster startup was on and what it saves, and how long YouTube's own page loaded before that. The time is the one 5.0 called "valid startup duration", so the two can be compared.
 - **A larger app icon and TV banner.** The logo sat on a small white tile of its own, which showed as an outline inside the real icon. The same logo now stands on a background that fills the whole icon, about 20 to 25 percent larger.
 - **Less work when the first video starts.** While waiting for YouTube's player buttons to load, YTArk searched the source of YouTube's whole app four times a second. Each part is now searched once, and not at all with Patch Video Player UI off.
 - **Less work while a video plays.** With SponsorBlock segments, YTArk measured the progress bar and wrote to the system log several times a second. The bar is now measured only while it is on screen, and the repeated log lines are gone.
+- **Text no longer covers the buttons in Clear diagnostic data.** A row in these panels has a fixed height, and the long text above the buttons ran over them. The same was true for resetting a settings section and for restoring the YouTube Settings layout, and the text over the release page's QR code was too long as well. Buttons now come first, and every text row is one line.
 - **Small savings elsewhere.** The mini player button shares the page watcher other features already use, and auto frame rate no longer polls for the player twice a second.
 
 ### Removed
@@ -59,13 +60,14 @@ Liquid Glass and OLED Black work again, and YTArk starts faster.
 
 ### Validation
 - Unit tests cover a force stop with no warning, the minute, repeated short trips, videos, Shorts, the mini player, casts and links, the Updates screen, a clock that jumps back, and the setting being off.
-- The built script runs in desktop Chrome against the stand-in TV page. New: the page refuses styles that are not its own, as the TV does. Both themes show there, also with every kind of stylesheet refused; the same check on the 5.0 script shows neither.
-- On the same page, five launches fetched the script five times with the old address and once with the new one, and a launch that skipped Who's watching asks after all.
+- The built script runs in desktop Chrome against the stand-in TV page. New: a page that ignores added styles, as the TV did. Both themes show there, also with every kind of stylesheet refused; the same check on the 5.0 script shows neither.
+- On the same page, five launches fetched the script five times with the old address and once with the new one. From the third launch the script was ready in about 50 instead of 240 ms on that machine, with no network in between.
+- A launch that found the question already asked, as after a force stop, opened Home with the 5.0 script and asks with this one.
 - On the same page, 61 seconds away from Home brings Who's watching back, and 45 seconds away, an hour away from an open video, and the setting being off leave the page untouched.
 - When the page is told that it was left and reopened was read from the source of the TizenTubeCobalt v2.0.3 base.
 
 ### Known limitations
-- Physical-TV checks of 5.1 are NOT RUN: the two themes, launch time, a launch after a force stop, coming back from the Home button and from standby, and a cast to an app in the background.
+- Physical-TV checks of 5.1 are NOT RUN: the two themes, launch time, a launch after a force stop, the rearranged confirmation screens, coming back from the Home button and from standby, and a cast to an app in the background.
 - If Android closes YTArk while you are away, a video you left cannot be kept. YTArk then starts fresh, on Who's watching.
 - Google does not document after how long its own app asks again. One minute is YTArk's choice.
 

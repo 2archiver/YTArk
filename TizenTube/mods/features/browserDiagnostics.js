@@ -618,7 +618,7 @@ export class BrowserDiagnosticRecorder {
     const recent = this._readSamplesForSummary();
     return summarizeStartupSessions({
       sessions: recent.samples, status: recent.status,
-      recordingEnabled: this.enabled, activeRecording: !!this.active,
+      recordingEnabled: this.enabled,
     });
   }
 

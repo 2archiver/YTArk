@@ -1,21 +1,20 @@
 /** Restore legacy layouts without discarding unrelated preferences. */
 import { resetConfigKeys } from '../config.js';
-import { showModal, showToast, buttonItem, overlayPanelItemListRenderer, overlayMessageRenderer } from './ytUI.js';
+import { showModal, showToast, buttonItem, overlayPanelItemListRenderer } from './ytUI.js';
 import { tx } from '../translations/text.js';
 const custom = (action, parameters) => ({ customAction: { action, parameters } });
 const POPUP_BACK = { signalAction: { signal: 'POPUP_BACK' } };
 
 export function showRestoreLayoutConfirm() {
   const items = [
-    overlayMessageRenderer(tx('ytark.ytSettings.restoreScope',
-      'This restores YouTube\'s own order for the YouTube Settings page, shows hidden sections and entries again and removes pins. Your YTArk settings, YouTube settings, Google account and app data are not changed.')),
     buttonItem({ title: tx('ytark.ytSettings.restore', 'Restore default layout') }, { icon: 'UNDO' },
       [POPUP_BACK, custom('YTARK_YTS_RESTORE', {})]),
     buttonItem({ title: tx('ytark.reset.cancel', 'Cancel') }, { icon: 'CLOSE' }, [POPUP_BACK]),
   ];
   return showModal(
-    { title: tx('ytark.ytSettings.restoreConfirmTitle', 'Restore the YouTube Settings layout?'), subtitle: 'YouTube Settings layout' },
-    overlayPanelItemListRenderer(items, 2),
+    { title: tx('ytark.ytSettings.restoreConfirmTitle', 'Restore the YouTube Settings layout?'), subtitle: tx('ytark.ytSettings.restoreScope',
+      "YouTube's own order comes back, hidden entries show again and pins are removed. No other setting changes.") },
+    overlayPanelItemListRenderer(items, 1),
     'ytark-yt-settings-restore',
     false,
   );
