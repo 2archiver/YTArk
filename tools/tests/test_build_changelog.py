@@ -223,7 +223,7 @@ class RepositoryChangelogTests(unittest.TestCase):
             self.assertEqual(set(entry), {"version", "display", "date", "releaseUrl", "summary", "changes"})
             self.assertIn(len(entry["changes"]), range(1, 6), entry["version"])
             for text in (entry["summary"], *entry["changes"]):
-                self.assertLessEqual(len(text), 60, text)
+                self.assertLessEqual(len(text), 46, text)
                 self.assertNotRegex(text, r"[<>`*\n]")
                 self.assertNotRegex(text, build_changelog.NOT_FOR_THE_APP)
             details = json.dumps("\n".join("• " + change for change in entry["changes"]), ensure_ascii=False)

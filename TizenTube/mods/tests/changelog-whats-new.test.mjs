@@ -56,7 +56,7 @@ describe('bundled changelog data', () => {
     for (const entry of entries) {
       assert.deepEqual(Object.keys(entry).sort(), ['changes', 'date', 'display', 'releaseUrl', 'summary', 'version'], 'nothing technical is shipped');
       assert.ok(entry.changes.length >= 1 && entry.changes.length <= 5, entry.version);
-      for (const text of [entry.summary, ...entry.changes]) assert.ok(text && text.length <= 60 && !text.includes('\n'), `${entry.version}: ${text}`);
+      for (const text of [entry.summary, ...entry.changes]) assert.ok(text && text.length <= 46 && !text.includes('\n'), `${entry.version}: ${text}`);
     }
     assert.equal(entries.some(entry => /probe/.test(entry.version)), false, 'drafts are not versions');
     assert.doesNotMatch(JSON.stringify(YTARK_CHANGELOG), /[<>]|personal\s+tube\s+tv/i);
@@ -109,10 +109,10 @@ describe('in-app reader', () => {
     assert.match(header(detail).subtitle, /^[^·]*2026$/);
     assert.deepEqual(modalItems(detail).map(messageText), [
       '• Liquid Glass and OLED Black work again',
-      "• Who's watching shows after a minute away or a force stop",
-      '• YTArk starts faster, with Faster startup on by default',
-      '• Bigger app icon and TV banner',
-      '• Shorter startup summary, and the clock is gone',
+      "• Who's watching asks after a minute away",
+      "• Who's watching also asks after a force stop",
+      '• Faster startup, now on by default',
+      '• Bigger app icon and TV banner, no more clock',
     ]);
   });
 

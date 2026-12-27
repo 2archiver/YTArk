@@ -55,7 +55,7 @@ VERSION_FILE = ROOT / "release" / "version.properties"
 SCHEMA = 2
 IN_APP = "In the app"
 MAX_IN_APP_ITEMS = 5
-MAX_IN_APP_LENGTH = 60  # one line in the TV panel
+MAX_IN_APP_LENGTH = 46  # one line in the TV panel, as wide as the check in check_tv_page.mjs
 RELEASE_PAGE = "https://github.com/2archiver/YTArk/releases/tag/"
 # Wrong in the app the moment the release is out, or words for developers.
 NOT_FOR_THE_APP = re.compile(

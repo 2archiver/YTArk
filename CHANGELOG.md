@@ -18,7 +18,7 @@ Conventions:
   reader shows it as `<version> — <summary>` (for example
   "2.6 — Added Full Auto Updating").
 - "In the app" lists what the app shows for that version: one to five changes,
-  each one plain line of at most 60 characters. Nothing else in this file is
+  each one plain line of at most 46 characters. Nothing else in this file is
   shown in the app, so the other sections can be as technical as needed.
 - The newest version is headed "Latest" until its publication time is recorded
   here with the next version. The text is written before the release, so it
@@ -37,7 +37,7 @@ Short, easy to read changelogs.
 ### In the app
 - Every version now shows just a few short lines
 - The wrong label on released versions is gone
-- Notes for an available update are just as short
+- Notes for an available update are short too
 
 ### Changed
 - **The app shows short notes only.** It used to carry this whole file: every section, the validation and limitation lists, and each version's tags and codes. It now carries one summary and up to five one-line changes per version, written for the person using it (the "In the app" lists in this file). Every version back to the first one has them.
@@ -66,10 +66,10 @@ Themes work again, and YTArk starts faster.
 
 ### In the app
 - Liquid Glass and OLED Black work again
-- Who's watching shows after a minute away or a force stop
-- YTArk starts faster, with Faster startup on by default
-- Bigger app icon and TV banner
-- Shorter startup summary, and the clock is gone
+- Who's watching asks after a minute away
+- Who's watching also asks after a force stop
+- Faster startup, now on by default
+- Bigger app icon and TV banner, no more clock
 
 ### Added
 - **Who's watching asks again after a minute away.** Leaving with the Home button does not close the app, and YouTube TV only asks who is watching while it starts, so coming back hours later still opened on the last person's Home. With Who's watching on, coming back after a minute or more now starts YTArk on Who's watching, as a fresh launch does.
@@ -118,14 +118,14 @@ Themes work again, and YTArk starts faster.
 
 > Published 2026-12-22 20:35 UTC as [YTArk 5.0](https://github.com/2archiver/YTArk/releases/tag/v5.0.0) · tag `v5.0.0` · versionCode 5000000 · userscript `s54` · TizenTubeCobalt v2.0.3.
 
-No sponsored banner on Home, lighter Liquid Glass.
+No banner ad on Home, lighter Liquid Glass.
 
 ### In the app
 - The sponsored banner on Home is gone
-- More kinds of ads are blocked, anywhere on a page
-- Liquid Glass is one on/off switch and does less work
+- More kinds of ads are blocked everywhere
+- Liquid Glass is one switch and does less work
 - Hide Shorts also covers the new Home layout
-- Hide watched videos stays off when you turn it off
+- Hide watched videos really turns off now
 
 ### Fixed
 - **The sponsored Home banner is removed.** YouTube TV asks for Home and draws it before YTArk's script has loaded, so that first page never passed through the ad blocker. YTArk used to load Home once more on startup for this reason, and 4.1 stopped doing that when the app was already on Home. From then on the banner came back with every launch, and the wider filters in 4.7 never got to see it. YTArk now notices that Home was drawn without it and loads Home again, once.
@@ -163,10 +163,10 @@ No sponsored banner on Home, lighter Liquid Glass.
 Home ads blocked as you scroll, plus fixes.
 
 ### In the app
-- Home ads are also blocked in rows that load as you scroll
+- Home ads stay blocked as you scroll
 - No more empty rows where ads used to be
 - The Speed row opens YTArk's speed menu again
-- Every row is set up properly when Shorts are hidden
+- Hiding Shorts no longer skips the next row
 
 ### Fixed
 - **Home screen ads are blocked consistently.** YouTube TV sends the Home banner and sponsored tiles as ad slots. Up to 4.6.1 YTArk removed them only from the first page of Home, so ads still came through in rows that load as you scroll, in shelves that load more tiles, and on tabbed and grid pages. Ad slots are now removed from every list a browse, scroll, search or up-next response carries.
@@ -190,7 +190,7 @@ Home ads blocked as you scroll, plus fixes.
 
 > Published 2026-12-12 13:53 UTC as [YTArk 4.6.1](https://github.com/2archiver/YTArk/releases/tag/v4.6.1) · tag `v4.6.1` · versionCode 4060100 · userscript `s52` · TizenTubeCobalt v2.0.3.
 
-Clearer Liquid Glass and one joined player bar.
+Clearer Liquid Glass and a joined player bar.
 
 ### In the app
 - The quality notice is see-through again
@@ -222,8 +222,8 @@ Clearer Liquid Glass and one joined player bar.
 See-through Liquid Glass with new effects.
 
 ### In the app
-- Player menus and the quality notice are see-through
-- A glass highlight glides to whatever you select
+- Player menus are see-through again
+- A glass highlight glides to what you select
 - A glass panel sits behind the paused player
 - New setting for how clear the glass is
 
@@ -258,8 +258,8 @@ See-through Liquid Glass with new effects.
 Who's watching on every launch.
 
 ### In the app
-- Who's watching shows on every launch when it is on
-- Player buttons keep the remote's focus while paused
+- Who's watching shows on every launch
+- Player buttons keep focus while paused
 - Text in Liquid Glass panels is easier to read
 - Tabs and more menus get Liquid Glass
 
@@ -291,8 +291,8 @@ Who's watching on every launch.
 Clearer glass that goes easier on playback.
 
 ### In the app
-- Liquid Glass is clearer and stays inside its menu
-- OLED Black clears leftover shading in the sidebar
+- Clearer Liquid Glass that stays in its menu
+- OLED Black clears leftover sidebar shading
 - No live blur while a video plays
 
 ### Fixed
@@ -315,7 +315,7 @@ Themes that cover more of the screen.
 
 ### In the app
 - Themes follow YouTube's current TV layout
-- Liquid Glass reaches the sidebar and search bar
+- Liquid Glass on the sidebar and search bar
 - Playback menus do less repeated work
 - New Appearance status page to check the themes
 
@@ -338,7 +338,7 @@ Themes that cover more of the screen.
 A fix for automatic captions.
 
 ### In the app
-- Automatic captions work when subtitles load late
+- Automatic captions work when they load late
 
 ### Fixed
 - **Caption fallback handles delayed tracks.** Caption fallback retries now call Window timers through wrappers; delayed audio/caption data no longer fails with an illegal invocation in a browser.
@@ -352,12 +352,12 @@ A fix for automatic captions.
 
 > Published 2026-11-03 10:48 UTC as [YTArk 4.4](https://github.com/2archiver/YTArk/releases/tag/v4.4.0) · tag `v4.4.0` · versionCode 4040000 · userscript `s45` · TizenTubeCobalt v2.0.3.
 
-OLED Black, Liquid Glass and caption fallback.
+OLED Black, Liquid Glass and auto captions.
 
 ### In the app
 - New OLED Black theme
 - New Liquid Glass look for menus and notices
-- Captions can turn on when your audio language is missing
+- Captions if your audio language is missing
 - A notice shows when the video quality changes
 - Faster startup is no longer experimental
 
@@ -389,7 +389,7 @@ Hide Search and Shorts separately.
 
 ### In the app
 - Search and Shorts can be hidden one by one
-- Hidden sidebar items come back without duplicates
+- Sidebar items come back without duplicates
 - DeArrow thumbnails keep their normal shape
 - Cleaner lettering on the TV banner
 
@@ -435,10 +435,10 @@ Original artwork and better Google TV icons.
 More reliable updates and a lighter start.
 
 ### In the app
-- The updater no longer reports working storage as broken
+- No more false storage errors when updating
 - No extra reload when YTArk opens on Home
-- Faster startup leaves extra sidebar work for later
-- Removed the setting that hid channels in the sidebar
+- Faster startup leaves extra work for later
+- Removed the setting to hide sidebar channels
 
 ### Fixed
 - **Healthy updater storage remains usable.** Preparation uses a plain create/write/close probe without fsync; failed probe cleanup no longer reports healthy storage as unavailable.
@@ -463,7 +463,7 @@ Browsing no longer changes what's playing.
 
 ### In the app
 - Scrolling over a video no longer starts it
-- DeArrow titles no longer land on the wrong video
+- DeArrow titles stay on the right video
 - New setting for smaller video thumbnails
 - Who's watching is one simple switch
 - Removed the two custom colour settings
@@ -502,7 +502,7 @@ Browsing no longer changes what's playing.
 Reliable updates, simpler profiles.
 
 ### In the app
-- Update checks work even when storage has a problem
+- Update checks work despite storage problems
 - One on/off setting for the profile question
 - A shorter Diagnostics page
 - Removed the guest sign-in reminder setting
@@ -537,7 +537,7 @@ Clearer update errors and one app file.
 ### In the app
 - Update errors say what went wrong
 - Each release has one app file to install
-- Updating from 3.7 or older takes one manual install
+- 3.7 or older needs one manual install
 
 ### Added
 - Updater errors now carry specific categories, messages and reference codes instead of one generic failure.
@@ -566,9 +566,9 @@ Clearer update errors and one app file.
 Settings open only when you choose them.
 
 ### In the app
-- Scrolling past YTArk Settings no longer opens it
-- The remote stays inside the open settings panel
-- Update checks show your version and the latest one
+- Scrolling past Settings no longer opens it
+- The remote stays in the open settings panel
+- Update checks show your and the latest version
 - The startup summary compares your own launches
 
 ### Added
@@ -597,9 +597,9 @@ Settings open only when you choose them.
 Optional diagnostics and a safer start.
 
 ### In the app
-- New diagnostics, off by default and kept on your TV
+- New diagnostics, off unless you turn them on
 - Reports can be read with the remote
-- The updater carries on after you allow installs
+- Updates carry on after you allow installs
 
 ### Added
 - Browser diagnostics are off by default; allowlisted startup, input, playback and buffering proxies stay in bounded local storage.
@@ -629,8 +629,8 @@ Fixes for install permission and startup.
 
 ### In the app
 - Your chosen startup page is no longer lost
-- Only one Android settings screen opens at a time
-- Install permission is read correctly on Android 7
+- Only one Android settings screen at a time
+- Install permission works on Android 7
 - YTArk can measure how long it takes to start
 
 ### Fixed
@@ -663,7 +663,7 @@ Fixes for install permission and startup.
 Clearer messages about install permission.
 
 ### In the app
-- Updates explains why Android won't allow installs
+- Updates says why Android won't allow installs
 - Experimental faster startup waits less
 
 ### Fixed
@@ -691,8 +691,8 @@ Clearer messages about install permission.
 More private DeArrow titles.
 
 ### In the app
-- DeArrow title lookups no longer send the full video ID
-- DeArrow titles are in place before the page is drawn
+- DeArrow titles without sending the video ID
+- DeArrow titles are there when the page opens
 - Turning DeArrow off stops new lookups
 
 ### Changed
@@ -721,7 +721,7 @@ Cleaner settings and clearer update checks.
 
 ### In the app
 - A cleaner About page and settings
-- Updates asks for install permission when you open it
+- Updates asks for install permission up front
 - Failed update checks say what went wrong
 
 ### Added
@@ -746,7 +746,7 @@ Updates recover from more errors.
 
 ### In the app
 - GitHub rate limits show when to try again
-- Interrupted downloads are checked before installing
+- Broken-off downloads are checked first
 - Install errors say what went wrong
 
 ### Changed
@@ -768,7 +768,7 @@ Updates recover from more errors.
 An Updates screen that looks like YouTube.
 
 ### In the app
-- The Updates screen matches YouTube's dark theme
+- The Updates screen matches YouTube's look
 - The changelog is back in About YTArk
 - Shorter highlights for the installed version
 
@@ -789,7 +789,7 @@ A new updater and a faster startup option.
 
 ### In the app
 - Updates opens straight from Settings
-- Automatic checks every hour, every 3 hours or never
+- Automatic checks, hourly or every 3 hours
 - New Faster startup option, off by default
 - Removed the separate updater icon
 
@@ -823,7 +823,7 @@ Settings search and Cache & Storage removed.
 Safer update installs, plus settings fixes.
 
 ### In the app
-- YTArk checks that an update really got installed
+- YTArk checks that an update was installed
 - Failed updates say which step went wrong
 - Fixes for settings and OLED Black
 
@@ -835,7 +835,7 @@ Hourly updates and playback recovery.
 
 ### In the app
 - YTArk checks for updates every hour
-- New option to recover when a video stops loading
+- New option to restart a stuck video
 - New page to clear old cached files
 
 ## [2.7.0] — 2026-10-13
@@ -857,7 +857,7 @@ Added Full Auto Updating.
 
 ### In the app
 - Added Full Auto Updating
-- YTArk Updates has its own spot in the TV's app row
+- YTArk Updates has its own app icon
 - Updates check for free space first
 
 ## [2.5.0] — 2026-10-11
@@ -867,7 +867,7 @@ Added Full Auto Updating.
 Settings cleanup and fixes.
 
 ### In the app
-- YTArk Settings no longer opens while you scroll
+- Scrolling no longer opens YTArk Settings
 - OLED Black shows on more of the screen
 - About shows the installed version
 - Removed presets, Quick Quality and Fix UI
@@ -880,20 +880,20 @@ A safer updater and tidier settings.
 
 ### In the app
 - Settings are grouped by topic
-- YTArk Settings has its own entry in the sidebar
-- The updater no longer calls a TV unsupported by mistake
+- YTArk Settings has its own sidebar entry
+- TVs are no longer wrongly called unsupported
 
 ## [2.3.0] — 2026-10-11
 
 > Published 2026-10-11 13:46 UTC as [YTArk 2.3](https://github.com/2archiver/YTArk/releases/tag/v2.3.0) · tag `v2.3.0` · versionCode 2030000 · userscript `s22` · one ARMv7 APK
 
-OLED Black, cleaner playback, settings search.
+OLED Black, clean player, settings search.
 
 ### In the app
 - New OLED Black theme
 - Hide the channel watermark and player dimming
 - Search inside YTArk Settings
-- Reorder or hide parts of YouTube's own Settings
+- Reorder or hide YouTube's own settings
 - The changelog is now in the app
 
 ## [2.2.0] — 2026-10-11
@@ -903,8 +903,8 @@ OLED Black, cleaner playback, settings search.
 Small fixes and an Updates card.
 
 ### In the app
-- YTArk Updates shows your version and the latest one
-- Late SponsorBlock data no longer affects your video
+- YTArk Updates shows the latest version
+- Late SponsorBlock data can't affect your video
 
 ## [2.1.2] — 2026-10-11
 

@@ -253,7 +253,7 @@ describe('About YTArk', () => {
     assert.equal(ytUI.hasVisibleYtarkSettingsPanel(), true, 'the About-owned changelog retains Settings input ownership');
     await press(resolveCommand, findRow(picker, item => rowTitle(item).startsWith('3.6 — ')));
     const fullNotes = modalItems(lastModal(recorded, 'ytark-changelog-version')).map(messageText).join('\n');
-    assert.match(fullNotes, /^• New diagnostics, off by default and kept on your TV$/m);
+    assert.match(fullNotes, /^• New diagnostics, off unless you turn them on$/m);
     windowStub.h5vcc = bridge;
     appVersion.resetVersionForTests();
     appVersion.startVersionResolution({ force: true, delays: [0] });
