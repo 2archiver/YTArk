@@ -9,6 +9,9 @@
 // tools/repack_apk.py drops these comments and the indentation and writes the
 // rest over upstream's text, which leaves room for 686 bytes. If the page does
 // not let such a script run, nothing happens, as with upstream's.
+//
+// repack_apk.py also ends the text with a comment that names one more site
+// (ALLOWED_SITE there); the app reads that name from here.
 (() => {
   const first = document.currentScript.previousElementSibling, waits = [2, 5, 10, 20, 40];
   const again = () => {

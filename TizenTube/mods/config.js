@@ -174,6 +174,8 @@ const defaultConfig = {
   preferredVideoQuality: 'auto',
   enableDeArrow: true,
   enableDeArrowThumbnails: false,
+  // Asks returnyoutubedislike.com about each opened video, so only on request.
+  enableDislikeCount: false,
   enableHqThumbnails: false,
   enableChapters: true,
   enableLongPress: true,

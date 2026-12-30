@@ -10,6 +10,7 @@ import { isSettingsResponse } from './ytSettingsLayout.js';
 import { filterWatermarkAnnotations } from './playerWatermark.js';
 import { t } from 'i18next';
 import { createBrandingService, createResponseBrander, installDeArrowFetchBoundary, isDeArrowThumbnailUrl } from './dearrowBranding.js';
+import { dislikeCount } from './dislikeCount.js';
 import { parseWithoutHooks, jsonHooksSuppressed } from '../utils/rawJson.js';
 
 function codecAvailableInCurrentBrowser(format) {
@@ -203,6 +204,9 @@ const RESPONSE_STEPS = [
         ));
       }
     }
+  }],
+  ['dislike count', (r) => {
+    dislikeCount.onPage(r);
   }],
   ['chapters', (r) => {
     if (configRead('enableChapters')) {

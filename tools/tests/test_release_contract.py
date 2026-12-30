@@ -42,17 +42,17 @@ class Armv7OnlyReleaseContractTests(unittest.TestCase):
 
     def test_expected_clean_semver_version_and_asset_names(self):
         config = validate_release.load_config()
-        # The 5.2.0 identity is the next numeric release after the
+        # The 5.3.0 identity is the next numeric release after the
         # published 4.0.0 (4000000). Keep these literals so the test checks the
         # release contract itself rather than echoing the configured values.
-        self.assertEqual(config["VERSION_NAME"], "5.2.0")
-        self.assertEqual(config["DISPLAY_VERSION"], "5.2")
-        self.assertEqual(config["VERSION_CODE"], "5020000")
-        self.assertEqual(config["VERSION_TAG"], "v5.2.0")
-        self.assertEqual(config["RELEASE_NAME"], "YTArk 5.2")
+        self.assertEqual(config["VERSION_NAME"], "5.3.0")
+        self.assertEqual(config["DISPLAY_VERSION"], "5.3")
+        self.assertEqual(config["VERSION_CODE"], "5030000")
+        self.assertEqual(config["VERSION_TAG"], "v5.3.0")
+        self.assertEqual(config["RELEASE_NAME"], "YTArk 5.3")
         # The public filename carries the full ABI suffix; the internal
         # architecture key stays in build tooling and CLI flags.
-        self.assertEqual(config["APK_ARMV7"], "YTArk-v5.2.0-armeabi-v7a.apk")
+        self.assertEqual(config["APK_ARMV7"], "YTArk-v5.3.0-armeabi-v7a.apk")
         self.assertEqual(validate_release.apk_filename(config["VERSION_NAME"], "armv7"), config["APK_ARMV7"])
         self.assertTrue(config["APK_ARMV7"].endswith("-armeabi-v7a.apk"))
         # Only one architecture is published from 2.1.2 onwards.
@@ -134,10 +134,10 @@ class Armv7OnlyReleaseContractTests(unittest.TestCase):
             releases_path.write_text(json.dumps([releases[:5], releases[5:]]), encoding="utf-8")
             validate_release.check_version(str(latest_path), str(releases_path))
 
-            # A published release above the candidate (5.2.1 = 5020100) must block it.
+            # A published release above the candidate (5.3.1 = 5030100) must block it.
             too_high = dict(releases[1])
-            too_high["tag_name"] = "v5.2.1"
-            too_high["body"] = "Version 5.2.1 (versionCode 5020100)"
+            too_high["tag_name"] = "v5.3.1"
+            too_high["body"] = "Version 5.3.1 (versionCode 5030100)"
             releases_path.write_text(json.dumps(releases + [too_high]), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "must exceed every published release|must be newer"):
                 validate_release.check_version(str(latest_path), str(releases_path))
@@ -229,14 +229,45 @@ class Armv7OnlyReleaseContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fetch_base_apks.verify_base_native_abi(no_dex, "armv7")
 
+    def site_list_library(self, text):
+        """`text`, the unused site and a word that points at it, as in the Cobalt library."""
+        site = len(text)
+        library = text + repack_apk.UNUSED_SITE + b"\0"
+        code = len(library)
+        library += b"code" + ((site - code) & 0xFFFFFFFF).to_bytes(4, "little") + b"more"
+        for name, value in {"SITE_LIST_CODE": (code, code + 8), "SITE_WORD": code + 4, "SITE_WORD_BASE": code,
+                            "SITE_LIST_CODE_SHA256": hashlib.sha256(library[code:code + 8]).hexdigest()}.items():
+            patcher = patch.object(repack_apk, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return library
+
+    def test_the_unused_site_gives_way_to_the_dislike_count_service(self):
+        launch_check = (ROOT / "tools/tests/data/upstream-launch-check.txt").read_bytes()
+        library = repack_apk.replace_launch_check(self.site_list_library(b"a\0" + launch_check + b"\0"))
+        patched = repack_apk.allow_site(library)
+        at = repack_apk.SITE_WORD
+        self.assertEqual((patched[:at], patched[at + 4:], len(patched)), (library[:at], library[at + 4:], len(library)))
+        target = (repack_apk.SITE_WORD_BASE + int.from_bytes(patched[at:at + 4], "little")) & 0xFFFFFFFF
+        self.assertEqual(patched[target:].split(b"\0")[0], b"returnyoutubedislikeapi.com")
+        # The name is a comment to the page, at the very end of the launch check.
+        self.assertTrue(repack_apk.launch_check().endswith(b"\n//returnyoutubedislikeapi.com"))
+        self.assertEqual(len(repack_apk.launch_check()), repack_apk.OLD_LAUNCH_CHECK_LENGTH)
+        for changed in (patched, library[:at] + b"\1" + library[at + 1:],
+                        library.replace(repack_apk.UNUSED_SITE, b"tizentube.xyz"),
+                        library.replace(b"//returnyoutubedislikeapi.com", b"//returnyoutubedislikeapi.net"),
+                        library + b"//returnyoutubedislikeapi.com\0"):
+            with self.assertRaises(SystemExit):
+                repack_apk.allow_site(changed)
+
     def test_repacker_allows_only_exact_userscript_literal_replacement(self):
         config = validate_release.load_config()
         script_url = f"https://cdn.jsdelivr.net/gh/2archiver/YTArk@{config['SCRIPT_TAG']}/userScript.js#v="
         replacement = repack_apk.make_replacement_url(script_url)
         launch_check = (ROOT / "tools/tests/data/upstream-launch-check.txt").read_bytes()
-        original_library = b"ELF-prefix\0" + repack_apk.OLD_SCRIPT_URL + b"\0" + launch_check + b"\0suffix"
+        original_library = self.site_list_library(b"ELF-prefix\0" + repack_apk.OLD_SCRIPT_URL + b"\0" + launch_check + b"\0suffix\0")
         only_url = original_library.replace(repack_apk.OLD_SCRIPT_URL, replacement)
-        patched_library = only_url.replace(launch_check, repack_apk.launch_check())
+        patched_library = repack_apk.allow_site(only_url.replace(launch_check, repack_apk.launch_check()))
         self.assertEqual(len(patched_library), len(original_library))
         self.assertNotIn(b"TizenTube userscript", patched_library)
         with tempfile.TemporaryDirectory() as temp:

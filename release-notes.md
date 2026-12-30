@@ -1,7 +1,4 @@
-Lighter, with fixes.
+Optional dislike count.
 
-- App script is a quarter smaller
-- Retries when started without internet
-- Grids hide Shorts and watched videos
-- SponsorBlock misses fewer sponsors
-- Caption look kept, shorter changelogs
+- See dislike counts again, if you turn it on
+- The switch is under Privacy in YTArk Settings

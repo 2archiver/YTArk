@@ -10,7 +10,8 @@ What it does (per APK):
   4. Binary-patch the userscript URL inside lib/*/*.so
      (same-host jsDelivr URL, same byte length, zero-padded query —
       keeps the CSP allowlist in the same .so valid), and replace the launch
-     check next to it with tools/launch_check.js, also at the same length
+     check next to it with tools/launch_check.js, also at the same length;
+     point one unused entry of that allowlist at another site
   5. apktool build
   6. Re-zip with lib/*.so AND resources.arsc stored uncompressed
      (extractNativeLibs=false + targetSdk 30+ requirements)
@@ -53,6 +54,19 @@ OLD_SCRIPT_URL = b"https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScri
 OLD_LAUNCH_CHECK_START = b"\n      const errMsg = 'JSDelivr is not reachable, TizenTube userscript will not be loaded."
 OLD_LAUNCH_CHECK_LENGTH = 686
 OLD_LAUNCH_CHECK_SHA256 = "aa3439ed17fc84d273f6fe1fa1d988132327d927c8d8020d714f4bcab9d9f10c"
+
+# The app lets the page reach five sites whatever YouTube's own rules for the
+# page say (ContentSecurityPolicy::AllowFromSource in the Cobalt source). Each is
+# a C string the code finds through one word next to it. YTArk never contacts
+# TizenTube's site, so that word is pointed at the service behind the optional
+# dislike count instead. Its name is longer than the one it replaces and is
+# therefore kept at the end of the launch check, whose end is a string's end too.
+UNUSED_SITE = b"tizentube.app"
+ALLOWED_SITE = b"returnyoutubedislikeapi.com"
+SITE_LIST_CODE = 0x2F252F0, 0x2F25440  # in libchrobalt.so of TizenTubeCobalt v2.0.3
+SITE_LIST_CODE_SHA256 = "ffdb8e2b3dd8a8e6672e4a5e7d512f29f55d5bff727adeed3795965cf4011f7b"
+SITE_WORD = 0x2F2543C          # the word itself
+SITE_WORD_BASE = 0x2F2534C + 4  # what the code adds to it ("add r1, pc")
 
 OLD_PACKAGE = "io.gh.reisxd.tizentube.cobalt"
 OLD_LABEL = "TizenTube"  # literal in the manifest template's application tag
@@ -125,15 +139,18 @@ def patch_script_url(decoded_dir: str, script_url: str) -> int:
 
 
 def launch_check() -> bytes:
-    """tools/launch_check.js without comments and indentation, padded to fit."""
+    """tools/launch_check.js without comments and indentation, padded to fit.
+
+    It ends with a comment naming ALLOWED_SITE, see allow_site()."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "launch_check.js")
     with open(path, encoding="utf-8") as fh:
         lines = [line.strip() for line in fh]
     script = "\n".join(line for line in lines if line and not line.startswith("//")).encode("ascii")
-    if len(script) > OLD_LAUNCH_CHECK_LENGTH:
-        raise SystemExit(f"ERROR: tools/launch_check.js is {len(script)} bytes, "
-                         f"must be <= {OLD_LAUNCH_CHECK_LENGTH}.")
-    return script.ljust(OLD_LAUNCH_CHECK_LENGTH, b" ")
+    ending = b"\n//" + ALLOWED_SITE
+    room = OLD_LAUNCH_CHECK_LENGTH - len(ending)
+    if len(script) > room:
+        raise SystemExit(f"ERROR: tools/launch_check.js is {len(script)} bytes, must be <= {room}.")
+    return script.ljust(room, b" ") + ending
 
 
 def replace_launch_check(library: bytes) -> bytes:
@@ -147,15 +164,33 @@ def replace_launch_check(library: bytes) -> bytes:
     return library[:start] + launch_check() + library[end:]
 
 
+def allow_site(library: bytes) -> bytes:
+    """Point the unused entry of the built-in site list at ALLOWED_SITE.
+
+    Changes one 32-bit word, and only in the exact code it was worked out for."""
+    start, end = SITE_LIST_CODE
+    if hashlib.sha256(library[start:end]).hexdigest() != SITE_LIST_CODE_SHA256:
+        raise SystemExit("ERROR: the site list in the Cobalt library changed; inspect upstream before patching.")
+    target = library.find(b"//" + ALLOWED_SITE + b"\0") + 2
+    if target < 2 or library.count(ALLOWED_SITE) != 1:
+        raise SystemExit("ERROR: the replaced launch check must hold the allowed site exactly once.")
+    old = (SITE_WORD_BASE + int.from_bytes(library[SITE_WORD:SITE_WORD + 4], "little")) & 0xFFFFFFFF
+    if library[old:old + len(UNUSED_SITE) + 1] != UNUSED_SITE + b"\0":
+        raise SystemExit("ERROR: the word to change does not point at the unused site.")
+    word = ((target - SITE_WORD_BASE) & 0xFFFFFFFF).to_bytes(4, "little")
+    return library[:SITE_WORD] + word + library[SITE_WORD + 4:]
+
+
 def patch_launch_check(decoded_dir: str) -> None:
     libraries = glob.glob(os.path.join(decoded_dir, "lib", "*", "libchrobalt.so"))
     if len(libraries) != 1:
         raise SystemExit("ERROR: expected exactly one libchrobalt.so to patch.")
     with open(libraries[0], "rb") as fh:
-        data = replace_launch_check(fh.read())
+        data = allow_site(replace_launch_check(fh.read()))
     with open(libraries[0], "wb") as fh:
         fh.write(data)
     print("[*] Replaced the built-in TizenTube launch check with tools/launch_check.js")
+    print(f"[*] The built-in site list names {ALLOWED_SITE.decode()} instead of {UNUSED_SITE.decode()}")
 
 
 # ---------------------------------------------------------------------------
@@ -724,13 +759,13 @@ def verify_preserved_native_and_dex(base_apk: str, rebuilt_apk: str,
     for name, original in base_native.items():
         expected = original.replace(OLD_SCRIPT_URL, replacement)
         if name.endswith("/libchrobalt.so"):
-            expected = replace_launch_check(expected)
+            expected = allow_site(replace_launch_check(expected))
         replaced_count += original.count(OLD_SCRIPT_URL)
         if rebuilt_native[name] != expected:
             changed_native.append(name)
     if changed_native:
         raise SystemExit(
-            "ERROR: repacking changed native libraries beyond the userscript URL and the launch check: "
+            "ERROR: repacking changed native libraries beyond the userscript URL, the launch check and one site: "
             + ", ".join(sorted(changed_native)))
     expected_abi = ARCHITECTURES[architecture]
     cobalt_library = f"lib/{expected_abi}/libchrobalt.so"
@@ -744,7 +779,7 @@ def verify_preserved_native_and_dex(base_apk: str, rebuilt_apk: str,
             raise SystemExit(f"ERROR: repacking changed or removed upstream DEX file {name}.")
     if not rebuilt_dex or not set(base_dex).issubset(rebuilt_dex):
         raise SystemExit("ERROR: rebuilt APK is missing an upstream DEX payload.")
-    print(f"[*] Verified upstream native libraries (only the userscript URL and the launch check changed, same length) "
+    print(f"[*] Verified upstream native libraries (only the userscript URL, the launch check and one allowed site changed, same length) "
           f"and byte-identical DEX payloads for {architecture}.")
 
 

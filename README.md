@@ -51,8 +51,7 @@ These features originate in the upstream TizenTube userscript; YTArk maintains a
 - **Quality notifications** briefly show decoded resolution using the YouTube TV toast style.
 - **Faster startup** defers optional guide work and uses bounded readiness checks.
 - **Optional browser diagnostics** separate controls mounting from interactive readiness and compare matched normal/Faster launches locally. Collection is off by default; recorded samples stay on the device.
-
-No Return YouTube Dislike integration is present in the current source tree, so it is not advertised as a YTArk feature.
+- **Dislike count**, off by default, shows an estimate from [Return YouTube Dislike](https://returnyoutubedislike.com). While it is on, that service receives the ID of each video you open.
 
 ## Download and installation
 
@@ -111,7 +110,7 @@ Please [report a bug](https://github.com/2archiver/YTArk/issues/new) with the de
 
 ## Credits and acknowledgements
 
-YTArk builds on the [TizenTubeCobalt](https://github.com/reisxd/TizenTubeCobalt) Android/Cobalt application and the [TizenTube](https://github.com/reisxd/TizenTube) userscript. Relevant integrations include [SponsorBlock](https://github.com/ajayyy/SponsorBlock) and [DeArrow](https://github.com/ajayyy/DeArrow). See [NOTICE.md](NOTICE.md) for project provenance and license notices.
+YTArk builds on the [TizenTubeCobalt](https://github.com/reisxd/TizenTubeCobalt) Android/Cobalt application and the [TizenTube](https://github.com/reisxd/TizenTube) userscript. Relevant integrations include [SponsorBlock](https://github.com/ajayyy/SponsorBlock), [Return YouTube Dislike](https://returnyoutubedislike.com) (shown the way [VacuumTube](https://github.com/shy1132/VacuumTube) does) and [DeArrow](https://github.com/ajayyy/DeArrow). See [NOTICE.md](NOTICE.md) for project provenance and license notices.
 
 ## Support YTArk
 

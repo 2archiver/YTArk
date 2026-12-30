@@ -8,14 +8,14 @@
 // the offline fallback and the build details.
 export const YTARK_BUILD_INFO = {
   "schema": 1,
-  "versionName": "5.2.0",
-  "displayVersion": "5.2",
-  "versionCode": 5020000,
-  "versionTag": "v5.2.0",
-  "scriptTag": "s56",
+  "versionName": "5.3.0",
+  "displayVersion": "5.3",
+  "versionCode": 5030000,
+  "versionTag": "v5.3.0",
+  "scriptTag": "s57",
   "baseTag": "v2.0.3",
   "appId": "io.github.twoarchiver.ytark",
   "appName": "YTArk",
-  "apkAsset": "YTArk-v5.2.0-armeabi-v7a.apk"
+  "apkAsset": "YTArk-v5.3.0-armeabi-v7a.apk"
 };
 export default YTARK_BUILD_INFO;

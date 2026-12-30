@@ -28,9 +28,31 @@ Conventions:
 - Capabilities inherited from TizenTube and TizenTubeCobalt are listed under
   "Upstream base and inherited capabilities", not as YTArk additions.
 
-## [5.2.0] — Latest
+## [5.3.0] — Latest
 
-> Release tag `v5.2.0` · versionCode 5020000 · userscript `s56` · TizenTubeCobalt v2.0.3.
+> Release tag `v5.3.0` · versionCode 5030000 · userscript `s57` · TizenTubeCobalt v2.0.3.
+
+Optional dislike count.
+
+### In the app
+- See dislike counts again, if you turn it on
+- The switch is under Privacy in YTArk Settings
+
+### Added
+- **Dislike count**, a switch in YTArk Settings that is off by default. It puts the number back on YouTube's dislike button and in the video's description. The number is an estimate from [Return YouTube Dislike](https://returnyoutubedislike.com). While the switch is on, that service receives the ID of each video that is opened, without cookies or account data; while it is off, nothing is sent. The page is never held up for the number. Which fields show it comes from VacuumTube.
+
+### Changed
+- **The app may reach one more site.** YouTube's page only lets a script contact sites it lists. The base app has a list of its own for SponsorBlock, DeArrow, GitHub, jsDelivr and TizenTube's site. YTArk never uses the last one, and that entry now names the dislike service. The build changes one address in the engine for it, and refuses if the code around it is not the one it was written for.
+
+### Validation
+- Unit tests: off by default and silent while off, one request per video, late, missing and wrong answers, unknown page shapes. The site list was read back from the real engine file after the change.
+
+### Known limitations
+- Physical-TV checks of 5.3.0 are NOT RUN: that the app starts, that the service is reached, and where YouTube shows the number.
+
+## [5.2.0] — 2026-12-30
+
+> Published 2026-12-30 22:16 UTC as [YTArk 5.2](https://github.com/2archiver/YTArk/releases/tag/v5.2.0) · tag `v5.2.0` · versionCode 5020000 · userscript `s56` · TizenTubeCobalt v2.0.3.
 
 Lighter, with fixes.
 

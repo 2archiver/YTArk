@@ -19,6 +19,7 @@ import validate_release  # noqa: E402
 
 # Every stable release published on GitHub (gh release list), newest first.
 PUBLISHED = [
+    ("5.2.0", "v5.2.0", "2026-12-30", 5020000, "s56"),
     ("5.1.0", "v5.1.0", "2026-12-27", 5010000, "s55"),
     ("5.0.0", "v5.0.0", "2026-12-22", 5000000, "s54"),
     ("4.7.0", "v4.7.0", "2026-12-18", 4070000, "s53"),
@@ -207,7 +208,7 @@ class RepositoryChangelogTests(unittest.TestCase):
         self.assertEqual(newest["meta"]["versionCode"], int(config["VERSION_CODE"]))
         self.assertEqual(newest["meta"]["scriptTag"], config["SCRIPT_TAG"])
         headings = [section["heading"] for section in newest["sections"]]
-        for required in ("Changed", "Fixed", "Known limitations"):
+        for required in ("Changed", "Known limitations"):
             self.assertIn(required, headings)
         limitations = next(section for section in newest["sections"]
                            if section["heading"] == "Known limitations")

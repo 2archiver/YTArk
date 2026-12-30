@@ -3,12 +3,23 @@
 export const YTARK_CHANGELOG = {
   "schema": 2,
   "source": "CHANGELOG.md",
-  "sourceSha256": "a425fcbb47495f059bd7417a86a8f18e92149a5e632098e79b1c63098e5a85cb",
+  "sourceSha256": "e4b66b44c644005c15da4e7323fe963431bd08444a20194936ffea32fa1f6484",
   "entries": [
+    {
+      "version": "5.3.0",
+      "display": "5.3",
+      "date": null,
+      "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v5.3.0",
+      "summary": "Optional dislike count.",
+      "changes": [
+        "See dislike counts again, if you turn it on",
+        "The switch is under Privacy in YTArk Settings"
+      ]
+    },
     {
       "version": "5.2.0",
       "display": "5.2",
-      "date": null,
+      "date": "2026-12-30",
       "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v5.2.0",
       "summary": "Lighter, with fixes.",
       "changes": [

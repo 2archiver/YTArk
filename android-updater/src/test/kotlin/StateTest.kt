@@ -371,7 +371,7 @@ fun main() {
     check(ReleaseHighlights.summary("3.2.0").length<=240)
     check(ReleaseHighlights.summary("v3.2.0")==ReleaseHighlights.summary("3.2.0"))
     check(ReleaseHighlights.summary("99.0.0")==ReleaseHighlights.FALLBACK)
-    for(version in listOf("5.2.0","5.1.0","3.2.0","2.0.2-personal.14")) {
+    for(version in listOf("5.3.0","5.2.0","3.2.0","2.0.2-personal.14")) {
         val lines=ReleaseHighlights.details(version)!!.lines()
         check(lines.size in 1..5 && lines.all { it.startsWith("• ") && it.length<=48 })
         check(!Regex("(?i)unreleased|unpublished|not (yet )?published|candidate|limitations").containsMatchIn(ReleaseHighlights.summary(version)+lines))

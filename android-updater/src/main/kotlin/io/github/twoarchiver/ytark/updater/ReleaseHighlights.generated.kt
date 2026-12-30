@@ -4,6 +4,7 @@ package io.github.twoarchiver.ytark.updater
 object ReleaseHighlights {
     const val FALLBACK = "No short highlights available for this version."
     private val summaries = mapOf(
+        "5.3.0" to "Optional dislike count.",
         "5.2.0" to "Lighter, with fixes.",
         "5.1.0" to "Themes work again, faster start.",
         "5.0.0" to "No banner ad on Home, lighter glass.",
@@ -48,6 +49,7 @@ object ReleaseHighlights {
         "2.0.2-personal.14" to "The very first build."
     )
     private val details = mapOf(
+        "5.3.0" to "• See dislike counts again, if you turn it on\n• The switch is under Privacy in YTArk Settings",
         "5.2.0" to "• App script is a quarter smaller\n• Retries when started without internet\n• Grids hide Shorts and watched videos\n• SponsorBlock misses fewer sponsors\n• Caption look kept, shorter changelogs",
         "5.1.0" to "• Liquid Glass and OLED Black work again\n• Who's watching asks after a minute away\n• Who's watching also asks after a force stop\n• Faster startup, now on by default\n• Bigger app icon and TV banner, no more clock",
         "5.0.0" to "• The sponsored banner on Home is gone\n• More kinds of ads are blocked everywhere\n• Liquid Glass is one switch and does less work\n• Hide Shorts also covers the new Home layout\n• Hide watched videos really turns off now",

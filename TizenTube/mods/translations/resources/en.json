@@ -360,6 +360,9 @@
       }
     },
     "privacy": {
+      "dislikeCount": "Dislike count",
+      "dislikeCountDescription": "An estimate from returnyoutubedislike.com. While this is on, that service sees which videos you open.",
+      "dislikes": "Dislikes",
       "hidePreviews": "Hide video previews",
       "hidePreviewsDescription": "Stops video previews when a tile is focused",
       "hideShorts": "Hide Shorts",

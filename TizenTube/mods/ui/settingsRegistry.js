@@ -646,7 +646,7 @@ export function buildSettingsTree() {
       icon: 'PRIVACY_UNLISTED',
       menuId: 'ytark-privacy',
       header: { title: tx('ytark.categories.privacy.title', 'Privacy'), subtitle: tx('ytark.categories.privacy.description', 'Ads, content filtering and prompts') },
-      resetKeys: ['enableSponsorBlock', 'sponsorBlockManualSkips', 'enableSponsorBlockSponsor', 'enableSponsorBlockIntro', 'enableSponsorBlockOutro', 'enableSponsorBlockInteraction', 'enableSponsorBlockSelfPromo', 'enableSponsorBlockPreview', 'enableSponsorBlockFiller', 'enableSponsorBlockMusicOfftopic', 'enableSponsorBlockHighlight', 'enableSponsorBlockToasts', 'enableDeArrow', 'enableDeArrowThumbnails', 'enableShorts', 'enablePreviews'],
+      resetKeys: ['enableSponsorBlock', 'sponsorBlockManualSkips', 'enableSponsorBlockSponsor', 'enableSponsorBlockIntro', 'enableSponsorBlockOutro', 'enableSponsorBlockInteraction', 'enableSponsorBlockSelfPromo', 'enableSponsorBlockPreview', 'enableSponsorBlockFiller', 'enableSponsorBlockMusicOfftopic', 'enableSponsorBlockHighlight', 'enableSponsorBlockToasts', 'enableDeArrow', 'enableDeArrowThumbnails', 'enableDislikeCount', 'enableShorts', 'enablePreviews'],
       children: [
           {
             id: 'privacy.adBlock',
@@ -723,6 +723,14 @@ export function buildSettingsTree() {
           { id: 'dearrow.enable', type: 'toggle', title: t('settings.options.dearrow.options.enableDA'), icon: 'VISIBILITY_OFF', key: 'enableDeArrow' },
           { id: 'dearrow.thumbnails', type: 'toggle', title: t('settings.options.dearrow.options.enableDAThumbnails'), icon: 'TV', key: 'enableDeArrowThumbnails', dependsOn: { key: 'enableDeArrow', title: t('settings.options.dearrow.options.enableDA') } },
         ],
+      },
+      {
+        id: 'privacy.dislikeCount',
+        type: 'toggle',
+        title: tx('ytark.privacy.dislikeCount', 'Dislike count'),
+        description: tx('ytark.privacy.dislikeCountDescription', 'An estimate from returnyoutubedislike.com. While this is on, that service sees which videos you open.'),
+        icon: 'INFO',
+        key: 'enableDislikeCount',
       },
       // Feed content filtering, relocated from the retired "YTArk Quick
       // Controls" menu: one authoritative row per behaviour, in the category
