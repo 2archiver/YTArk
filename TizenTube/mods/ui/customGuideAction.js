@@ -55,8 +55,16 @@ function applyYtarkGuideEntry(r) {
 const origParse = JSON.parse;
 JSON.parse = function () {
     const r = origParse.apply(this, arguments);
+    // A guide shaped in a way YTArk does not know must still reach YouTube:
+    // an error in here would fail its own parse and leave no sidebar at all.
+    try { arrangeGuide(r); }
+    catch (error) { console.warn('[YTArk] The sidebar was left as YouTube sent it:', error); }
+    return r;
+};
+
+function arrangeGuide(r) {
     const sections = guideSections(r);
-    if (!sections.length) return r;
+    if (!sections.length) return;
     const storedOrder = configRead('sidebarContentsOrder');
     const order = Array.isArray(storedOrder) ? storedOrder.slice() : [];
     const known = new Set(order.map(guideOrderIdentity).filter(Boolean));
@@ -96,8 +104,6 @@ JSON.parse = function () {
 
     // Last, so the entry is immune to the reordering and hiding passes above.
     applyYtarkGuideEntry(r);
-
-    return r;
 }
 
 configChangeEmitter.addEventListener('configChange', (e) => {

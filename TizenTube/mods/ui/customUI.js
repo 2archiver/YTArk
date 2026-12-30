@@ -1,6 +1,6 @@
 // Custom UI for video player
 
-import { extractAssignedFunctions } from "../utils/ASTParser.js";
+import { extractAssignedFunctions } from "../utils/assignedFunctions.js";
 import { configRead } from "../config.js";
 import { ButtonRenderer } from "./ytUI.js";
 import { t } from 'i18next';

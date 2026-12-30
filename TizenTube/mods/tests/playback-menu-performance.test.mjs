@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { extractAssignedFunctions } from '../utils/ASTParser.js';
+import { extractAssignedFunctions } from '../utils/assignedFunctions.js';
 import { patchPlaybackMenu } from '../ui/playbackMenu.js';
 const buttonItem = (title, icon, commands) => ({ compactLinkRenderer:{ title, icon,
   serviceEndpoint:{ commandExecutorCommand:{commands} } } });

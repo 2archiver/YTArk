@@ -42,17 +42,17 @@ class Armv7OnlyReleaseContractTests(unittest.TestCase):
 
     def test_expected_clean_semver_version_and_asset_names(self):
         config = validate_release.load_config()
-        # The 5.1.1 identity is the next numeric release after the
+        # The 5.2.0 identity is the next numeric release after the
         # published 4.0.0 (4000000). Keep these literals so the test checks the
         # release contract itself rather than echoing the configured values.
-        self.assertEqual(config["VERSION_NAME"], "5.1.1")
-        self.assertEqual(config["DISPLAY_VERSION"], "5.1.1")
-        self.assertEqual(config["VERSION_CODE"], "5010100")
-        self.assertEqual(config["VERSION_TAG"], "v5.1.1")
-        self.assertEqual(config["RELEASE_NAME"], "YTArk 5.1.1")
+        self.assertEqual(config["VERSION_NAME"], "5.2.0")
+        self.assertEqual(config["DISPLAY_VERSION"], "5.2")
+        self.assertEqual(config["VERSION_CODE"], "5020000")
+        self.assertEqual(config["VERSION_TAG"], "v5.2.0")
+        self.assertEqual(config["RELEASE_NAME"], "YTArk 5.2")
         # The public filename carries the full ABI suffix; the internal
         # architecture key stays in build tooling and CLI flags.
-        self.assertEqual(config["APK_ARMV7"], "YTArk-v5.1.1-armeabi-v7a.apk")
+        self.assertEqual(config["APK_ARMV7"], "YTArk-v5.2.0-armeabi-v7a.apk")
         self.assertEqual(validate_release.apk_filename(config["VERSION_NAME"], "armv7"), config["APK_ARMV7"])
         self.assertTrue(config["APK_ARMV7"].endswith("-armeabi-v7a.apk"))
         # Only one architecture is published from 2.1.2 onwards.
@@ -134,10 +134,10 @@ class Armv7OnlyReleaseContractTests(unittest.TestCase):
             releases_path.write_text(json.dumps([releases[:5], releases[5:]]), encoding="utf-8")
             validate_release.check_version(str(latest_path), str(releases_path))
 
-            # A published release above the candidate (5.1.2 = 5010200) must block it.
+            # A published release above the candidate (5.2.1 = 5020100) must block it.
             too_high = dict(releases[1])
-            too_high["tag_name"] = "v5.1.2"
-            too_high["body"] = "Version 5.1.2 (versionCode 5010200)"
+            too_high["tag_name"] = "v5.2.1"
+            too_high["body"] = "Version 5.2.1 (versionCode 5020100)"
             releases_path.write_text(json.dumps(releases + [too_high]), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "must exceed every published release|must be newer"):
                 validate_release.check_version(str(latest_path), str(releases_path))
@@ -233,7 +233,12 @@ class Armv7OnlyReleaseContractTests(unittest.TestCase):
         config = validate_release.load_config()
         script_url = f"https://cdn.jsdelivr.net/gh/2archiver/YTArk@{config['SCRIPT_TAG']}/userScript.js#v="
         replacement = repack_apk.make_replacement_url(script_url)
-        original_library = b"ELF-prefix\0" + repack_apk.OLD_SCRIPT_URL + b"\0suffix"
+        launch_check = (ROOT / "tools/tests/data/upstream-launch-check.txt").read_bytes()
+        original_library = b"ELF-prefix\0" + repack_apk.OLD_SCRIPT_URL + b"\0" + launch_check + b"\0suffix"
+        only_url = original_library.replace(repack_apk.OLD_SCRIPT_URL, replacement)
+        patched_library = only_url.replace(launch_check, repack_apk.launch_check())
+        self.assertEqual(len(patched_library), len(original_library))
+        self.assertNotIn(b"TizenTube userscript", patched_library)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             base = root / "base.apk"
@@ -243,7 +248,7 @@ class Armv7OnlyReleaseContractTests(unittest.TestCase):
                 apk.writestr("lib/armeabi-v7a/libother.so", b"unchanged-native")
                 apk.writestr("classes.dex", b"original dex")
             with zipfile.ZipFile(rebuilt, "w") as apk:
-                apk.writestr("lib/armeabi-v7a/libchrobalt.so", original_library.replace(repack_apk.OLD_SCRIPT_URL, replacement))
+                apk.writestr("lib/armeabi-v7a/libchrobalt.so", patched_library)
                 apk.writestr("lib/armeabi-v7a/libother.so", b"unchanged-native")
                 apk.writestr("classes.dex", b"original dex")
                 apk.writestr("classes2.dex", b"updater dex")
@@ -251,11 +256,23 @@ class Armv7OnlyReleaseContractTests(unittest.TestCase):
 
             corrupted = root / "corrupted.apk"
             with zipfile.ZipFile(corrupted, "w") as apk:
-                apk.writestr("lib/armeabi-v7a/libchrobalt.so", original_library.replace(repack_apk.OLD_SCRIPT_URL, replacement) + b"tampered")
+                apk.writestr("lib/armeabi-v7a/libchrobalt.so", patched_library + b"tampered")
                 apk.writestr("lib/armeabi-v7a/libother.so", b"changed-native")
                 apk.writestr("classes.dex", b"original dex")
             with self.assertRaises(SystemExit):
                 repack_apk.verify_preserved_native_and_dex(str(base), str(corrupted), "armv7", script_url)
+
+    def test_launch_check_is_replaced_only_when_it_is_the_pinned_one(self):
+        launch_check = (ROOT / "tools/tests/data/upstream-launch-check.txt").read_bytes()
+        self.assertEqual(len(launch_check), repack_apk.OLD_LAUNCH_CHECK_LENGTH)
+        library = b"a\0" + launch_check + b"\0b"
+        patched = repack_apk.replace_launch_check(library)
+        self.assertEqual((patched[:2], patched[-2:], len(patched)), (b"a\0", b"\0b", len(library)))
+        self.assertIn(b"document.currentScript", patched)
+        for changed in (b"a\0b", library + launch_check, library.replace(b"'HEAD'", b"'POST'"),
+                        library.replace(b"      \0b", b"      ;b")):
+            with self.assertRaises(SystemExit):
+                repack_apk.replace_launch_check(changed)
 
     def test_release_checksums_are_exact_and_cover_only_published_files(self):
         with tempfile.TemporaryDirectory() as temp:

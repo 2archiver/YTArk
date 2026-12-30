@@ -32,13 +32,17 @@ const INSPECTED_PATH_RE = /\/youtubei\/v1\/(browse|search|next)(?=[/?#]|$)/;
 const TIMED_OUT = Symbol('dearrow-budget-exceeded');
 
 export const DEFAULTS = Object.freeze({
-  timeoutMs: 3000,           // per prefix request
-  budgetMs: 2500,            // max extra delay a single browse response may take
+  timeoutMs: 6000,           // per prefix request; a late answer still fills the cache
+  // The most one page may wait for titles. Up to 5.1 this was 2500, and a full
+  // Home (about a hundred lookups, eight at a time) used all of it on nearly
+  // every load. Far from the server the first answer alone takes about a second.
+  // Titles that miss it are there the next time the video is listed.
+  budgetMs: 1500,
   positiveTtlMs: 30 * 60e3,  // cached branding
   negativeTtlMs: 5 * 60e3,   // bucket answered but this video has no branding
   errorBackoffMs: 60e3,      // network, HTTP or shape failure: do not retry sooner
-  maxPrefixes: 64,           // bounded cache (one entry per 4-char bucket)
-  maxConcurrent: 8,
+  maxPrefixes: 600,          // bounded cache (one entry per 4-char bucket); one Home needs about 100
+  maxConcurrent: 24,         // small requests over one connection
 });
 
 export function isVideoId(value) {
@@ -156,10 +160,13 @@ export function createBrandingService(options = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return byVideo;
     for (const [videoID, entry] of Object.entries(body)) {
       if (!isVideoId(videoID) || !entry || typeof entry !== 'object') continue;
-      byVideo.set(videoID, {
-        titles: Array.isArray(entry.titles) ? entry.titles : [],
-        thumbnails: Array.isArray(entry.thumbnails) ? entry.thumbnails : [],
-      });
+      // Only the first title and thumbnail can ever be chosen (selectTitle), and
+      // only videos that have one are worth keeping: a bucket holds dozens.
+      const kept = {
+        titles: Array.isArray(entry.titles) ? entry.titles.slice(0, 1) : [],
+        thumbnails: Array.isArray(entry.thumbnails) ? entry.thumbnails.slice(0, 1) : [],
+      };
+      if (selectTitle(kept) !== null || selectThumbnailTimestamp(kept) !== null) byVideo.set(videoID, kept);
     }
     return byVideo;
   }
@@ -244,6 +251,16 @@ export function createBrandingService(options = {}) {
     /** Test helper. */
     _cacheSize() { return cache.size; },
   };
+}
+
+/**
+ * IDs of the videos a response lists, in order, read from its text. A tile
+ * names its video as `contentId`; older ones only in their watch command.
+ */
+export function videoIdsIn(text) {
+  const listed = key => Array.from(text.matchAll(new RegExp(`"${key}"\\s*:\\s*"([A-Za-z0-9_-]{11})"`, 'g')), match => match[1]);
+  const ids = listed('contentId');
+  return [...new Set(ids.length ? ids : listed('videoId'))];
 }
 
 /** Walk a parsed response and collect tile objects that carry a video ID. */
@@ -373,20 +390,25 @@ export function createResponseBrander({
     try {
       if (!response || !response.ok || typeof response.clone !== 'function') return response;
       const text = await response.clone().text();
-      if (!/"(?:contentId|videoId)"/.test(text)) return response;
+      // The IDs are read from the text. Parsing a page a second time takes a TV
+      // far longer, so that waits until there is something to change in it.
+      const ids = videoIdsIn(text);
+      if (!ids.length) return response;
 
-      const data = parseWithoutHooks(text);
-      const tiles = collectVideoTiles(data);
-      if (!tiles.length) return response;
-
-      const ids = [...new Set(tiles.map(tile => tile.videoID))];
       const outcome = await withTimeout(service.lookup(ids), budgetMs, TIMED_OUT);
       // Budget exceeded: use only what is already cached. The request keeps
       // running in the background and fills the cache for the next load.
       const branding = outcome === TIMED_OUT ? service.snapshot(ids) : outcome;
 
       if (!isEnabled() || service.epoch !== epochAtRequest) return response;
-      if (!applyBranding(tiles, branding, { titles: true, thumbnails: thumbnailsEnabled() })) return response;
+      const thumbnails = thumbnailsEnabled();
+      if (!ids.some(id => {
+        const entry = branding.get(id);
+        return !!entry && (selectTitle(entry) !== null || (thumbnails && selectThumbnailTimestamp(entry) !== null));
+      })) return response;
+
+      const data = parseWithoutHooks(text);
+      if (!applyBranding(collectVideoTiles(data), branding, { titles: true, thumbnails })) return response;
 
       const headers = new HeadersImpl(response.headers);
       headers.delete('content-length');

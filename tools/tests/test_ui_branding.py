@@ -40,7 +40,8 @@ class YTArkUiBrandingTests(unittest.TestCase):
             self.assertNotIn("showWelcomeToast", source)
             self.assertNotIn("ttWelcomeMsg", source)
         self.assertNotIn("welcome", ui.lower())
-        self.assertIn("<h1>YTArk Settings</h1>", ui)
+        self.assertNotIn("ytaf-ui-container", ui)  # the old panel; both keys open the TV settings
+        self.assertIn("modernUI();", ui)
         self.assertNotIn("TizenTube", ui)
         self.assertIn("enableAdBlock: true", config)
         self.assertIn("enableSponsorBlock: true", config)

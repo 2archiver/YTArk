@@ -331,10 +331,14 @@ class SponsorBlockHandler {
     // already scheduled skip routine below. Let's just look back a little bit
     // and, in worst case, perform a skip at negative interval (immediately)...
     // Only enabled, in-bounds ranges are scheduled. Point highlights and
-    // out-of-duration or live ranges never block or drive a seek.
+    // out-of-duration or live ranges never block or drive a seek. Categories
+    // with a skip button are left out too: they used to take the turn of an
+    // automatic one that starts at the same moment, and that one was missed.
+    const manual = this.manualSkippableCategories || [];
     const nextSegments = this.segments.filter(
       (seg) =>
         this.skippableCategories.includes(seg.category) &&
+        !manual.includes(seg.category) &&
         skipTargetFor(seg, duration) !== null &&
         !this.handledSegments.has(segmentKey(seg)) &&
         seg.segment[0] > this.video.currentTime - 0.3 &&

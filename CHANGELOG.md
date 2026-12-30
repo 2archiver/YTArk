@@ -28,35 +28,47 @@ Conventions:
 - Capabilities inherited from TizenTube and TizenTubeCobalt are listed under
   "Upstream base and inherited capabilities", not as YTArk additions.
 
-## [5.1.1] — Latest
+## [5.2.0] — Latest
 
-> Release tag `v5.1.1` · versionCode 5010100 · userscript `s56` · TizenTubeCobalt v2.0.3.
+> Release tag `v5.2.0` · versionCode 5020000 · userscript `s56` · TizenTubeCobalt v2.0.3.
 
-Short, easy to read changelogs.
+Lighter, with fixes.
 
 ### In the app
-- Every version now shows just a few short lines
-- The wrong label on released versions is gone
-- Notes for an available update are short too
+- App script is a quarter smaller
+- Retries when started without internet
+- Grids hide Shorts and watched videos
+- SponsorBlock misses fewer sponsors
+- Caption look kept, shorter changelogs
+
+### Added
+- **YTArk tries again when it could not load.** The script is fetched when the app opens. On a TV whose Wi-Fi was not up yet, that one try failed and the whole session ran without ad blocking or YTArk Settings. The app now asks again after 2, 5, 10, 20 and 40 seconds, and says so once if nothing helped.
+- **The caption look is remembered.** Size, colour, font and background of captions chosen in the player come back after a restart. Whether captions are on stays with YouTube. The idea comes from TizenTube issue 608; the code is YTArk's own.
+- **The red key opens YTArk Settings**, as the green key does. It used to open an empty box left over from an old settings screen.
 
 ### Changed
-- **The app shows short notes only.** It used to carry this whole file: every section, the validation and limitation lists, and each version's tags and codes. It now carries one summary and up to five one-line changes per version, written for the person using it (the "In the app" lists in this file). Every version back to the first one has them.
-- **One line per change on the TV.** Each change is a row of its own, so nothing depends on how the TV wraps or breaks a long text. The version list shows the date, and marks the installed version once instead of three times.
-- **An available update shows its changes only.** Both update screens printed the whole release page, with the download, engine and licence paragraphs. They now show the summary and the list of changes.
-- **Release pages use the same short lines** as the app.
+- **The script is about a quarter smaller.** It was translated for a browser from 2015, with replacements for functions the app's own engine has had for years. It is now built for that engine, libraries it no longer needs are gone, and only the TV's language (and English) is read at start instead of all of them.
+- **The app's launch check is YTArk's.** The base app asked for TizenTube's file at every launch and, without an answer, showed a message about TizenTube. That request is gone.
+- **Lists wait less for DeArrow.** A list is held for at most 1.5 seconds for community titles instead of 2.5, with more of them asked for at a time. Later answers are still kept for the next time a video shows up, and long lists are looked up whole.
+- **The app shows short notes only.** It used to carry this whole file. It now carries one summary and up to five one-line changes per version (the "In the app" lists in this file), for every version back to the first. The version list shows the date and marks the installed version once, and both update screens and the release pages show the same short lines.
 
 ### Fixed
-- **A released version no longer says it is unpublished.** The text inside the app is written before the release exists, so every version called itself "Not yet published" and stayed that way until the next one. The app has no such label any more, and the build now refuses in-app text that says it.
+- **One odd item no longer switches off everything else.** Ad blocking, Shorts, watched videos, high quality thumbnails and the other list changes ran as one block, so a single tile of an unknown shape stopped the ones after it for that list. Each now runs by itself.
+- **Hide watched videos and Shorts off cover grids**, the newer kind of tile, and the parts of a list that load while scrolling. A row with nothing left in it is removed.
+- **SponsorBlock skips a sponsor that overlaps an intro, outro or filler** marked for skipping by hand. The hand-skipped one used to take its place.
+- **A guide entry of an unknown shape** no longer stops the YTArk entry and the sidebar options.
+- **A released version no longer calls itself unpublished** in the app. The build now refuses in-app text that says so.
 
 ### Removed
 - The two development notes at the end of the in-app version list. They stay at the end of this file.
 
 ### Validation
-- Unit tests read every version the way the app shows it, as the installed version and as another one: length, line count, plain text and forbidden labels. The same rules run in the changelog generator, so a build with a long or wrongly labelled entry stops.
-- The built script opens the list and a version in desktop Chrome on the stand-in TV page, where every change fits on one line.
+- Unit tests cover each change above. The new menu code reader was compared with the library it replaces on every script file of the build's own dependencies.
+- The built script runs in desktop Chrome on the stand-in TV page, next to the previous one: Home without the banner, both themes under strict page rules, the changelog, both keys, Who's watching, and a launch whose network arrives late.
 
 ### Known limitations
-- Physical-TV checks of 5.1.1 are NOT RUN: how the version list and a version look on YouTube's own panel, and the two update screens.
+- Physical-TV checks of 5.2.0 are NOT RUN: starting without internet, the caption look after a restart, the red key, grids with Shorts or watched videos hidden, and the start time.
+- A TV that cannot reach jsDelivr at all still opens plain YouTube. The script is not inside the APK.
 
 ## [5.1.0] — 2026-12-27
 

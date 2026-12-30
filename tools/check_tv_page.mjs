@@ -41,11 +41,13 @@ const POLICIES = {
   linked: { policy: "style-src 'self'", page: String(html).replace(/<style>[\s\S]*?<\/style>/, '<link rel="stylesheet" href="/tv.css">') },
 };
 let scriptRequests = 0;
+let refuse = false;
 const server = createServer((request, response) => {
   const url = new URL(request.url, 'http://tv');
   const strict = POLICIES[url.searchParams.get('policy')];
   if (url.pathname === '/userScript.js') {
     scriptRequests += 1;
+    if (refuse) { request.socket.destroy(); return; } // no network yet
     response.setHeader('content-type', 'text/javascript');
     response.setHeader('cache-control', 'public, max-age=604800');
     response.end(bundle); return;
@@ -129,6 +131,7 @@ async function open({ script, config = {}, hero = 'none', picker = false, schedu
     async metrics() {
       const { metrics } = await call('Performance.getMetrics'); return Object.fromEntries(metrics.map(item => [item.name, item.value]));
     },
+    collect: () => call('HeapProfiler.collectGarbage'),
     throttle: rate => call('Emulation.setCPUThrottlingRate', { rate }),
     close: () => send('Target.closeTarget', { targetId }),
   };
@@ -145,6 +148,53 @@ async function scriptLaunches(mark, launches = 5) {
     await sleep(1200); await page.close();
   }
   return { requests: scriptRequests - before, arrival };
+}
+
+/** The app's own launch check, next to a script tag whose first request finds no network. */
+async function lateNetwork() {
+  const check = (await readFile(path.join(root, 'tools/launch_check.js'), 'utf8')).replace(/^\s*\/\/.*$/gm, '');
+  const page = await open({ script: null, wait: 300 });
+  refuse = true;
+  await page.run(`(() => { const tag = document.createElement('script'); tag.src = '/userScript.js?late#v=0001'; document.head.appendChild(tag);
+    const inline = document.createElement('script'); inline.textContent = ${JSON.stringify(check)}; document.head.appendChild(inline); })()`);
+  await sleep(1200);
+  const before = await page.run('!!window.__ytarkStartupInstalled');
+  refuse = false;
+  await sleep(2500);
+  const after = await page.run('!!window.__ytarkStartupInstalled');
+  await page.close();
+  return { before, after };
+}
+
+/** The red and the green key both open YTArk Settings, and only that. */
+async function colourKeys(script) {
+  const opened = {};
+  for (const [name, keyCode] of [['red', 403], ['green', 404]]) {
+    const page = await open({ script });
+    await page.run(`document.body.dispatchEvent(new KeyboardEvent('keydown', { keyCode: ${keyCode}, which: ${keyCode}, bubbles: true }))`);
+    await sleep(400);
+    opened[name] = await page.run(`({ title: document.querySelector('.side ytlr-overlay-panel-header-renderer')?.innerText || null,
+      oldPanel: Array.from(document.querySelectorAll('.ytaf-ui-container')).some(node => getComputedStyle(node).display !== 'none') })`);
+    await page.close();
+  }
+  return opened;
+}
+
+/** What one launch costs: running the script, and the memory it keeps. */
+async function launchCost(script, rounds = 5) {
+  const runs = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const page = await open({ script: null, wait: 300 });
+    await page.throttle(4);
+    const heap = async () => { await page.collect(); return (await page.metrics()).JSHeapUsedSize; };
+    const before = await heap();
+    const ms = await page.run(`(() => { const start = performance.now(); (0, eval)(${JSON.stringify(script)}); return performance.now() - start; })()`);
+    await sleep(700);
+    runs.push({ ms, kb: (await heap() - before) / 1024 });
+    await page.close();
+  }
+  const middle = key => Math.round(runs.map(run => run[key]).sort((a, b) => a - b)[Math.floor(runs.length / 2)]);
+  return { bytes: Buffer.byteLength(script), ms: middle('ms'), heapKb: middle('kb') };
 }
 
 const homeState = `({ loads: app.loads, hero: app.hero, sponsored: document.body.innerText.includes('Sponsored'),
@@ -292,6 +342,14 @@ try {
   report.scriptDelivery = { bytes: bundle.length, query: await scriptLaunches('?v='), fragment: await scriptLaunches('#v=') };
   assert.equal(report.scriptDelivery.query.requests, 5, 'up to 5.0 every launch downloaded the script again');
   assert.equal(report.scriptDelivery.fragment.requests, 1, 'the kept copy is used until the address changes');
+
+  report.lateNetwork = await lateNetwork();
+  assert.deepEqual(report.lateNetwork, { before: false, after: true }, 'a launch without network still gets YTArk');
+  report.colourKeys = await colourKeys(bundle);
+  for (const key of ['red', 'green']) assert.deepEqual(report.colourKeys[key], { title: report.colourKeys.green.title, oldPanel: false }, `${key} opens YTArk Settings`);
+  assert.match(String(report.colourKeys.green.title), /YTArk/);
+  report.launchCost = { now: await launchCost(bundle) };
+  if (baseline) { report.launchCost.before = await launchCost(baseline); report.colourKeys.before = await colourKeys(baseline); }
 
   const whosWatching = `({ asking: !!document.querySelector('ytlr-account-selector'), restarted: window.__sameDocument !== true, loads: app.loads, hash: location.hash })`;
   const returning = async (config, seconds, before) => {

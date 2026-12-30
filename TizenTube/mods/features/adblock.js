@@ -42,14 +42,13 @@ const SHORTS_SHELVES = new Set(['TVHTML5_SHELF_RENDERER_TYPE_SHORTS', 'TVHTML5_S
  */
 const copyData = value => origParse.call(JSON, origStringify.call(JSON, value));
 
-JSON.parse = function () {
-  const r = origParse.apply(this, arguments);
-  // Responses parsed by the DeArrow boundary are processed once, by the app's own parse.
-  if (jsonHooksSuppressed()) return r;
-  try {
-    if (!r || typeof r !== 'object') return r;
-    const adBlockEnabled = configRead('enableAdBlock');
-
+/**
+ * What YTArk does with a response, in this order. Each step runs on its own: up
+ * to 5.1 they shared one try block, so one tile YouTube shaped differently took
+ * every later step of that page with it (chapters, skip buttons, long press).
+ */
+const RESPONSE_STEPS = [
+  ['video ads', (r, { adBlockEnabled }) => {
     if (r.adPlacements && adBlockEnabled) {
       r.adPlacements = [];
     }
@@ -67,7 +66,8 @@ JSON.parse = function () {
     if (r.paidContentOverlay && !configRead('enablePaidPromotionOverlay')) {
       r.paidContentOverlay = null;
     }
-
+  }],
+  ['preferred codec', (r) => {
     if (Array.isArray(r?.streamingData?.adaptiveFormats)
         && configRead('preferredVideoCodec') !== 'any') {
       const preferredCodec = configRead('preferredVideoCodec');
@@ -86,31 +86,18 @@ JSON.parse = function () {
             || (format.mimeType.includes(preferredCodec) && codecAvailableInCurrentBrowser(format))));
       }
     }
-
+  }],
+  ['ad rows', (r, { adBlockEnabled, text }) => {
     // Home screen ads: the banner at the top of Home, sponsored tiles and
     // Premium upsell rows, wherever the response carries them. Sign-in/feed
     // nudges are not touched: the TV frontend can place its "Continue as
     // guest" action in the same renderer family.
-    if (adBlockEnabled) {
-      try { stripAdSlotsFromResponse(r, arguments[0]); }
-      catch (error) { console.warn('[YTArk] Ad rows could not be filtered in this response:', error); }
-    }
+    if (adBlockEnabled) stripAdSlotsFromResponse(r, text);
+  }],
+  ['Home feed guard', (r) => {
     noteFilteredResponse(r);
-
-    if (
-      r?.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.content
-        ?.sectionListRenderer?.contents
-    ) {
-      processShelves(r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents);
-    }
-
-    if (
-      r?.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.content
-        ?.gridRenderer?.items
-    ) {
-      addLongPress(r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.gridRenderer.items);
-    }
-
+  }],
+  ['player and Shorts lists', (r, { adBlockEnabled }) => {
     if (r.endscreen && configRead('enableHideEndScreenCards')) {
       r.endscreen = null;
     }
@@ -122,43 +109,44 @@ JSON.parse = function () {
     }
 
     // Remove shorts ads
-    if (!Array.isArray(r) && r?.entries && adBlockEnabled) {
-      r.entries = Array.isArray(r.entries) ? r.entries.filter(entry => !isShortsAdEntry(entry)) : r.entries;
+    if (Array.isArray(r.entries) && adBlockEnabled) {
+      r.entries = r.entries.filter(entry => !isShortsAdEntry(entry));
     }
-
+  }],
+  ['channel watermark', (r) => {
     // Channel branding watermark (Appearance > Player > Hide channel watermark).
     if (Array.isArray(r.annotations) || (r.playerResponse && typeof r.playerResponse === 'object')) {
       filterWatermarkAnnotations(r);
     }
-
+  }],
+  ['YouTube settings page', (r) => {
     // Native YouTube Settings page: identified by its structure (an `items`
     // list of settingCategoryCollectionRenderer), not by any titled response.
     if (isSettingsResponse(r)) {
       PatchSettings(r);
     }
-
+  }],
+  ['page rows', (r) => {
     // DeArrow titles and thumbnails are applied by the fetch response boundary
     // (features/dearrowBranding.js) before this hook sees the response, so they
     // are not handled here.
-
-    if (r?.contents?.sectionListRenderer?.contents) {
-      processShelves(r.contents.sectionListRenderer.contents);
+    const page = r.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.content;
+    if (page?.sectionListRenderer?.contents) processShelves(page.sectionListRenderer.contents);
+    if (page?.gridRenderer?.items) page.gridRenderer.items = prepareGrid(page.gridRenderer.items);
+    if (r.contents?.sectionListRenderer?.contents) processShelves(r.contents.sectionListRenderer.contents);
+  }],
+  ['more rows', (r) => {
+    const more = r.continuationContents;
+    if (more?.sectionListContinuation?.contents) processShelves(more.sectionListContinuation.contents);
+    if (more?.horizontalListContinuation?.items) {
+      const list = more.horizontalListContinuation;
+      hqify(list.items);
+      addLongPress(list.items);
+      list.items = hideShorts(hideVideo(list.items));
     }
-
-    if (r?.continuationContents?.sectionListContinuation?.contents) {
-      processShelves(r.continuationContents.sectionListContinuation.contents);
-    }
-
-    if (r?.continuationContents?.horizontalListContinuation?.items) {
-      hqify(r.continuationContents.horizontalListContinuation.items);
-      addLongPress(r.continuationContents.horizontalListContinuation.items);
-      r.continuationContents.horizontalListContinuation.items = hideVideo(r.continuationContents.horizontalListContinuation.items);
-    }
-
-    if (r?.continuationContents?.gridContinuation?.items) {
-      addLongPress(r.continuationContents.gridContinuation.items);
-    }
-
+    if (more?.gridContinuation?.items) more.gridContinuation.items = prepareGrid(more.gridContinuation.items);
+  }],
+  ['tabs', (r) => {
     if (r?.contents?.tvBrowseRenderer?.content?.tvSecondaryNavRenderer?.sections) {
       for (let i = 0; i < r.contents.tvBrowseRenderer.content.tvSecondaryNavRenderer.sections.length; i++) {
         const section = r.contents.tvBrowseRenderer.content.tvSecondaryNavRenderer.sections[i].tvSecondaryNavSectionRenderer;
@@ -182,12 +170,13 @@ JSON.parse = function () {
             section.tabs[index].tabRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents = clone;
           }
           if (content?.gridRenderer?.items) {
-            addLongPress(content.gridRenderer.items);
+            content.gridRenderer.items = prepareGrid(content.gridRenderer.items);
           }
         }
       }
     }
-
+  }],
+  ['up next', (r) => {
     if (r?.contents?.singleColumnWatchNextResults?.pivot?.sectionListRenderer) {
       if (configRead('hideRelatedVideosPlayer')) {
         r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents = [{}]
@@ -214,6 +203,8 @@ JSON.parse = function () {
         ));
       }
     }
+  }],
+  ['chapters', (r) => {
     if (configRead('enableChapters')) {
       try {
         const chapterData = Chapters(r);
@@ -235,9 +226,8 @@ JSON.parse = function () {
         console.warn('[YTArk chapters] Could not augment this video:', error);
       }
     }
-
-    // Manual SponsorBlock Skips
-
+  }],
+  ['manual skips', (r) => {
     if (r?.playerOverlays?.playerOverlayRenderer) {
       if (r.playerOverlays.playerOverlayRenderer.timelyActionRenderers) {
         r.playerOverlays.playerOverlayRenderer.timelyActionRenderers =
@@ -277,7 +267,8 @@ JSON.parse = function () {
         }
       }
     }
-
+  }],
+  ['highlight button', (r) => {
     if (r?.transportControls?.transportControlsRenderer?.promotedActions && configRead('enableSponsorBlockHighlight')) {
       if (window?.sponsorblock?.segments) {
         const category = window.sponsorblock.segments.find(seg => seg.category === 'poi_highlight');
@@ -303,12 +294,13 @@ JSON.parse = function () {
         }
       }
     }
-
+  }],
+  ['channel sidebar button', (r) => {
     if (r?.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.header?.channelHeaderRenderer?.buttons) {
       let browseId = null;
-      const title = r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.title.simpleText;
-      for (const service of r.responseContext.serviceTrackingParams) {
-        for (const param of service.params) {
+      const title = r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.title?.simpleText;
+      for (const service of r.responseContext?.serviceTrackingParams || []) {
+        for (const param of service?.params || []) {
           if (param.key === 'browse_id') {
             browseId = param.value;
             break;
@@ -337,10 +329,24 @@ JSON.parse = function () {
         )
       })
     }
-  } catch (e) {
-    console.error('An error occured while processing the JSON:', e);
-  }
+  }],
+];
+const reportedSteps = new Set();
 
+JSON.parse = function () {
+  const r = origParse.apply(this, arguments);
+  // Responses parsed by the DeArrow boundary are processed once, by the app's own parse.
+  if (jsonHooksSuppressed()) return r;
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return r;
+  const context = { text: arguments[0], adBlockEnabled: configRead('enableAdBlock') };
+  for (const [name, step] of RESPONSE_STEPS) {
+    try { step(r, context); }
+    catch (error) {
+      // Once per step: a page can bring the same surprise fifty times.
+      if (!reportedSteps.has(name)) console.warn(`[YTArk] "${name}" could not be applied to a response:`, error);
+      reportedSteps.add(name);
+    }
+  }
   return r;
 };
 
@@ -412,26 +418,41 @@ function processShelves(shelves, shouldAddPreviews = true) {
         shelve.shelfRenderer.tvhtml5Style.effects.enlarge = false;
       }
       if (!shelve.shelfRenderer.content?.horizontalListRenderer?.items) continue;
-      hqify(shelve.shelfRenderer.content.horizontalListRenderer.items);
-      addLongPress(shelve.shelfRenderer.content.horizontalListRenderer.items);
+      const list = shelve.shelfRenderer.content.horizontalListRenderer;
+      const before = list.items.length;
+      hqify(list.items);
+      addLongPress(list.items);
       if (shouldAddPreviews) {
-        addPreviews(shelve.shelfRenderer.content.horizontalListRenderer.items);
+        addPreviews(list.items);
       }
-      shelve.shelfRenderer.content.horizontalListRenderer.items = hideVideo(shelve.shelfRenderer.content.horizontalListRenderer.items);
-      if (!configRead('enableShorts')) {
-        shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => item.tileRenderer?.tvhtml5ShelfRendererType !== 'TVHTML5_TILE_RENDERER_TYPE_SHORTS');
-        shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => item.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_SHORT');
-
-        shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => !item.tileRenderer?.onSelectCommand?.reelWatchEndpoint);
-      }
+      list.items = hideShorts(hideVideo(list.items));
+      // Everything in the row was hidden and nothing more will load into it:
+      // a blank row would only be somewhere for the D-pad to get stuck.
+      if (before > 0 && !list.items.length && !list.continuations?.length) shelves.splice(index, 1);
     }
   }
+}
+
+/** A page or tab laid out as one grid: Subscriptions, Library, a channel's videos. */
+function prepareGrid(items) {
+  addLongPress(items);
+  const kept = hideShorts(hideVideo(items));
+  // A grid asks for its next part when the focus gets near its end. With
+  // nothing left to focus it would stay empty, so such a part is shown whole.
+  return kept.length ? kept : items;
+}
+
+function hideShorts(items) {
+  if (configRead('enableShorts')) return items;
+  return items.filter(item => item?.tileRenderer?.tvhtml5ShelfRendererType !== 'TVHTML5_TILE_RENDERER_TYPE_SHORTS'
+    && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_SHORT'
+    && !item?.tileRenderer?.onSelectCommand?.reelWatchEndpoint);
 }
 
 function addPreviews(items) {
   if (!configRead('enablePreviews')) return;
   for (const item of items) {
-    if (item.tileRenderer) {
+    if (item?.tileRenderer) {
       const watchEndpoint = item.tileRenderer.onSelectCommand;
       if (!watchEndpoint) continue;
       const copiedEndpoint = copyData(watchEndpoint);
@@ -455,7 +476,7 @@ function addPreviews(items) {
 
 function hqify(items) {
   for (const item of items) {
-    if (!item.tileRenderer && !item.lockupViewModel) continue;
+    if (!item?.tileRenderer && !item?.lockupViewModel) continue;
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
     if (configRead('enableHqThumbnails')) {
       if (!item?.tileRenderer?.onSelectCommand?.watchEndpoint?.videoId && !item?.lockupViewModel?.contentId) continue;
@@ -484,7 +505,7 @@ function hqify(items) {
 
 function addLongPress(items) {
   for (const item of items) {
-    if (!item.tileRenderer && !item.lockupViewModel) continue;
+    if (!item?.tileRenderer && !item?.lockupViewModel) continue;
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
     if (item?.tileRenderer?.onLongPressCommand?.showMenuCommand?.menu?.menuRenderer?.items
       || item?.lockupViewModel?.rendererContext?.commandContext?.onLongPress?.innertubeCommand?.showMenuCommand?.menu?.menuRenderer?.items) {
@@ -592,9 +613,9 @@ function hideVideo(items) {
   // The page and threshold lists only count while the feature itself is on.
   if (configRead('enableHideWatchedVideos') !== true) return items;
   return items.filter(item => {
-    if (!item.tileRenderer) return true;
-    const progressBar = item?.tileRenderer ? item.tileRenderer.header?.tileHeaderRenderer?.thumbnailOverlays?.find(overlay => overlay.thumbnailOverlayResumePlaybackRenderer)?.thumbnailOverlayResumePlaybackRenderer
-    : item.lockupViewModel?.contentImage?.thumbnailViewModel?.overlays?.find(overlay => overlay.thumbnailBottomOverlayViewModel?.progressBar)?.thumbnailBottomOverlayViewModel?.progressBar. thumbnailOverlayProgressBarViewModel;
+    if (!item?.tileRenderer && !item?.lockupViewModel) return true;
+    const progressBar = item.tileRenderer ? item.tileRenderer.header?.tileHeaderRenderer?.thumbnailOverlays?.find(overlay => overlay.thumbnailOverlayResumePlaybackRenderer)?.thumbnailOverlayResumePlaybackRenderer
+    : item.lockupViewModel?.contentImage?.thumbnailViewModel?.overlays?.find(overlay => overlay.thumbnailBottomOverlayViewModel?.progressBar)?.thumbnailBottomOverlayViewModel?.progressBar.thumbnailOverlayProgressBarViewModel;
     if (!progressBar) return true;
     const pages = configRead('hideWatchedVideosPages');
     if (!pages.length) return true;

@@ -48,10 +48,10 @@ describe('bundled changelog data', () => {
       return 0;
     });
     assert.deepEqual(keys, sorted, 'newest first');
-    assert.equal(entries[0].version, '5.1.1');
+    assert.equal(entries[0].version, '5.2.0');
     assert.equal(entries[0].date, null, 'no invented date for the version being built');
     const tagOf = entry => entry.releaseUrl.replace('https://github.com/2archiver/YTArk/releases/tag/', '');
-    assert.deepEqual(entries.map(tagOf), ['v5.1.1', ...PUBLISHED_TAGS]);
+    assert.deepEqual(entries.map(tagOf), ['v5.2.0', ...PUBLISHED_TAGS]);
     for (const entry of entries.slice(1)) assert.match(entry.date, /^2026-(?:10-(09|10|11|13|14|15|16|17|19|20|21|22)|11-03|12-11|12-12|12-18|12-22|12-27)$/);
     for (const entry of entries) {
       assert.deepEqual(Object.keys(entry).sort(), ['changes', 'date', 'display', 'releaseUrl', 'summary', 'version'], 'nothing technical is shipped');
@@ -77,7 +77,7 @@ describe('in-app reader', () => {
       const entry = YTARK_CHANGELOG.entries[i];
       assert.equal(versionRows[i], reader.headlineFor(entry));
     }
-    assert.equal(versionRows[0], "5.1.1 — Short, easy to read changelogs");
+    assert.equal(versionRows[0], "5.2 — Lighter, with fixes");
     const installedRow = modalItems(modal)[selectedIndex(modal)];
     assert.match(rowTitle(installedRow), /^2\.3 — /);
     assert.match(rowSubtitle(installedRow), /^Installed · .*2026$/);
@@ -128,7 +128,7 @@ describe('in-app reader', () => {
     const bridge = windowStub.h5vcc.tizentube.GetVersion;
     try {
       for (const { version } of YTARK_CHANGELOG.entries) {
-        for (const installed of new Set([version, '5.1.1', '2.3.0'])) {
+        for (const installed of new Set([version, '5.2.0', '2.3.0'])) {
           windowStub.h5vcc.tizentube.GetVersion = () => installed;
           reader.showChangelogVersion(version);
           read(reader.CHANGELOG_VERSION_MODAL_ID);

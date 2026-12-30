@@ -1,5 +1,3 @@
-/*global navigate*/
-import '../spatial-navigation-polyfill.js';
 import { startReadiness } from '../features/startupReadiness.js';
 import { createStartupStages, createSharedDiscovery, startDeferredStage } from '../features/startupPipeline.js';
 import { browserDiagnostics, recordScriptArrival, remoteKeyCategory } from '../features/browserDiagnostics.js';
@@ -48,7 +46,6 @@ try { startupStorage = window.localStorage; } catch (_) { /* normal startup */ }
 
 const startupSteps = {
   css: false,
-  panel: false,
   listeners: false,
   theme: false,
   longPress: false,
@@ -319,77 +316,6 @@ function execute_once_dom_loaded() {
     }
   }
 
-  // We handle key events ourselves.
-  if (window.__spatialNavigation__) window.__spatialNavigation__.keyMode = 'NONE';
-
-  var ARROW_KEY_CODE = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
-
-  var uiContainer = document.createElement('div');
-  uiContainer.classList.add('ytaf-ui-container');
-  uiContainer.style['display'] = 'none';
-  uiContainer.setAttribute('tabindex', 0);
-  uiContainer.addEventListener(
-    'focus',
-    () => console.info('uiContainer focused!'),
-    true
-  );
-  uiContainer.addEventListener(
-    'blur',
-    () => console.info('uiContainer blured!'),
-    true
-  );
-
-  let previousFocus = null;
-  uiContainer.addEventListener('keydown', (evt) => {
-    const focusedElement = document.activeElement || document.querySelector(':focus');
-    const tag = String(focusedElement && focusedElement.tagName || '').toLowerCase();
-    const isTextEntry = tag === 'input' || tag === 'textarea' || tag === 'select'
-      || (focusedElement && (focusedElement.isContentEditable
-        || focusedElement.getAttribute?.('contenteditable') === 'true'));
-
-    if (evt.keyCode === 27 && !isTextEntry) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      uiContainer.style.display = 'none';
-      uiContainer.blur();
-      if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
-        previousFocus.focus();
-      }
-      return;
-    }
-    if (isTextEntry) {
-      if ((evt.key === 'Enter' || evt.keyCode === 13) && focusedElement) {
-        focusedElement.dispatchEvent(new Event('change'));
-      }
-      return;
-    }
-
-    if (evt.keyCode in ARROW_KEY_CODE) {
-      navigate(ARROW_KEY_CODE[evt.keyCode]);
-      evt.preventDefault();
-      evt.stopPropagation();
-    } else if (evt.keyCode === 13 || evt.keyCode === 32) {
-      if (!focusedElement) return;
-      if (focusedElement.type === 'checkbox') {
-        focusedElement.checked = !focusedElement.checked;
-        focusedElement.dispatchEvent(new Event('change'));
-      } else if (evt.keyCode === 13 && typeof focusedElement.click === 'function') {
-        focusedElement.click();
-      }
-      evt.preventDefault();
-      evt.stopPropagation();
-    }
-  }, true);
-
-  if (!startupSteps.panel) try {
-    uiContainer.innerHTML = `
-<h1>YTArk Settings</h1>
-<div><small>Sponsor segments skipping - https://sponsor.ajay.app</small></div>
-`;
-    document.querySelector('body').appendChild(uiContainer);
-    startupSteps.panel = true;
-  } catch (e) { }
-
   const handledRemoteKeys = new Set();
   const modalRootSelector = [
     '[aria-modal="true"]', '[role="dialog"]', 'ytlr-overlay-section-renderer',
@@ -490,21 +416,9 @@ function execute_once_dom_loaded() {
       }
       handledRemoteKeys.add(evt.keyCode);
       consumeRemoteEvent(evt);
-      if (evt.keyCode === 403) {
-        if (uiContainer.style.display === 'none') {
-          previousFocus = document.activeElement;
-          uiContainer.style.display = 'block';
-          uiContainer.focus();
-        } else {
-          uiContainer.style.display = 'none';
-          uiContainer.blur();
-          if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
-            previousFocus.focus();
-          }
-        }
-      } else {
-        modernUI();
-      }
+      // Both colour keys open YTArk Settings. Red used to open a panel of its
+      // own from before the TV settings existed, with nothing in it to press.
+      modernUI();
       return false;
     }
 

@@ -382,6 +382,19 @@ describe('scheduleSkip safety', () => {
     handler.destroy();
   });
 
+  it('skips a sponsor that starts together with a part that has a skip button', async () => {
+    const { video, state } = fakeVideo(100, 0);
+    const handler = handlerWith(video, [
+      { category: 'intro', UUID: 'i', segment: [0.01, 4] },
+      { category: 'sponsor', UUID: 's', segment: [0.02, 5] },
+    ], ['intro', 'sponsor']);
+    handler.manualSkippableCategories = ['intro'];
+    handler.scheduleSkip();
+    await sleep(60);
+    assert.deepEqual(state.seeks, [5], 'the sponsor is skipped, the intro waits for its button');
+    handler.destroy();
+  });
+
   it('never seeks in live or unknown-duration media', async () => {
     const { video, state } = fakeVideo(Infinity, 0);
     const handler = handlerWith(video, [{ category: 'sponsor', UUID: 'l', segment: [0.01, 10] }]);

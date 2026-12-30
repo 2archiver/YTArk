@@ -20,6 +20,7 @@ import {
   selectThumbnailTimestamp,
   selectTitle,
   thumbnailUrl,
+  videoIdsIn,
 } from '../features/dearrowBranding.js';
 import { parseWithoutHooks, jsonHooksSuppressed } from '../utils/rawJson.js';
 
@@ -423,6 +424,51 @@ describe('DeArrow fetch response boundary', () => {
     installDeArrowFetchBoundary(target, { brander, isEnabled: () => true, service });
     const response = await target.fetch('https://www.youtube.com/youtubei/v1/browse');
     assert.equal(response, malformed);
+  });
+
+  it('a full Home does not wait long, and has its titles the next time', async () => {
+    const ids = Array.from({ length: 100 }, (_, index) => `video${String(index).padStart(6, '0')}`);
+    const page = () => jsonResponse(browsePayload(ids.map(id => tileFixture(id))));
+    const never = new Promise(() => {});
+    const service = createBrandingService({ fetchImpl: () => never });
+    const brander = createResponseBrander({ service, parseWithoutHooks, isEnabled: () => true, thumbnailsEnabled: () => false });
+    const started = Date.now();
+    const stalled = page();
+    assert.equal(await brander(stalled, 0), stalled, 'a service that does not answer leaves the page as it was');
+    assert.ok(Date.now() - started < 2100, `waited ${Date.now() - started} ms`);
+
+    let requests = 0;
+    const answering = createBrandingService({ fetchImpl: async url => {
+      requests += 1;
+      await new Promise(resolve => setTimeout(resolve, 150));
+      const prefix = url.slice(-4);
+      return jsonResponse(Object.fromEntries(ids.filter(id => brandingPrefix(id) === prefix).map(id => [id, { titles: [trusted({ title: `Honest ${id}` })] }])));
+    } });
+    await answering.lookup(ids);
+    const first = requests;
+    const titles = await answering.lookup(ids);
+    assert.equal(requests, first, 'the whole page is remembered');
+    assert.ok(ids.every(id => titles.get(id).titles[0].title === `Honest ${id}`));
+  });
+
+  it('parses a page a second time only when a title in it changes', async () => {
+    let parses = 0;
+    const brand = body => createResponseBrander({
+      service: createBrandingService({ fetchImpl: async () => jsonResponse(body) }),
+      parseWithoutHooks: text => { parses += 1; return parseWithoutHooks(text); },
+      isEnabled: () => true, thumbnailsEnabled: () => false,
+    })(jsonResponse(browsePayload([tileFixture(ID_A), lockupFixture(ID_B)])), 0);
+    await brand({ [ID_A]: { titles: [trusted({ original: true, title: 'Clickbait!!!' })], thumbnails: [trusted({ timestamp: 3 })] } });
+    assert.equal(parses, 0, 'nothing to change, thumbnails are off');
+    const changed = await brand({ [ID_B]: { titles: [trusted({ title: 'Honest' })] } });
+    assert.equal(parses, 1);
+    assert.match(await changed.text(), /"content":"Honest"/);
+  });
+
+  it('reads video IDs from the text, and from watch commands when tiles have none', () => {
+    assert.deepEqual(videoIdsIn(JSON.stringify(browsePayload([tileFixture(ID_A), lockupFixture(ID_B), tileFixture(ID_A)]))), [ID_A, ID_B]);
+    assert.deepEqual(videoIdsIn(`{"contentId" : "UCabcdefghijklmnopqrstuv","watchEndpoint":{"videoId": "${ID_A}"}}`), [ID_A]);
+    assert.deepEqual(videoIdsIn('{}'), []);
   });
 
   it('installs once', () => {

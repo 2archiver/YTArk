@@ -14,7 +14,7 @@ stores, or transmits Google account identifiers, cookies, or OAuth tokens.
 | **DeArrow title lookups** (`sponsor.ajay.app`, HTTPS, only when *Enable DeArrow* is on) | Only a 4-hex-char prefix of the SHA-256 of a video ID (`/api/branding/{prefix}`). The server cannot tell which of the ~130 videos in that bucket is being watched. The request carries no cookies and no referrer. | The full video ID, account data, cookies, watch history. YTArk sends no DeArrow votes or submissions. |
 | **DeArrow thumbnail images** (`dearrow-thumb.ajay.app`, HTTPS, only when *Enable DeArrow Thumbnails* is also on) | The **full video ID** and a timestamp, to fetch a community-chosen frame. This is not hidden by hash-prefixing: the thumbnail service requires the video ID. | Account data, cookies, watch history. |
 | **GitHub** (`api.github.com`, `github.com`, HTTPS) | Update checks (stable release metadata) and APK downloads, from your device's IP address. | Account data or anything from the YouTube session. |
-| **jsDelivr** (`cdn.jsdelivr.net`, HTTPS) | Fetch of the bundled userscript bytes at launch. | Account data or anything from the YouTube session. |
+| **jsDelivr** (`cdn.jsdelivr.net`, HTTPS) | Fetch of the userscript at launch, and again a few times if that failed. A copy is kept on the TV. Up to 5.1 the base app also asked for TizenTube's file at every launch; from 5.2 it does not. | Account data or anything from the YouTube session. |
 
 Network calls added by YTArk are HTTPS-only. Google account authentication,
 token refresh, playback, subscriptions, search, ad blocking and SponsorBlock
@@ -28,7 +28,7 @@ part of those responses is sent anywhere by that step.
 ## What YTArk stores on the device
 
 - **App settings** (ad-block toggle, SponsorBlock categories, quality, themes,
-  cosmetic logo preference, OLED Black, the player cleanup switches) in local
+  cosmetic logo preference, OLED Black, the player cleanup switches, the caption look) in local
   storage inside the app's data directory, together with a settings schema
   marker (`configSchemaVersion`).
 - **YouTube Settings layout** (2.3+): the order, hidden sections, pinned and

@@ -3,18 +3,20 @@
 export const YTARK_CHANGELOG = {
   "schema": 2,
   "source": "CHANGELOG.md",
-  "sourceSha256": "a13b0297e07caeffdb474392e358de02c963df2006b0f4f02f93d34a443b454c",
+  "sourceSha256": "a425fcbb47495f059bd7417a86a8f18e92149a5e632098e79b1c63098e5a85cb",
   "entries": [
     {
-      "version": "5.1.1",
-      "display": "5.1.1",
+      "version": "5.2.0",
+      "display": "5.2",
       "date": null,
-      "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v5.1.1",
-      "summary": "Short, easy to read changelogs.",
+      "releaseUrl": "https://github.com/2archiver/YTArk/releases/tag/v5.2.0",
+      "summary": "Lighter, with fixes.",
       "changes": [
-        "Every version now shows just a few short lines",
-        "The wrong label on released versions is gone",
-        "Notes for an available update are short too"
+        "App script is a quarter smaller",
+        "Retries when started without internet",
+        "Grids hide Shorts and watched videos",
+        "SponsorBlock misses fewer sponsors",
+        "Caption look kept, shorter changelogs"
       ]
     },
     {

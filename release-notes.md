@@ -1,5 +1,7 @@
-Short, easy to read changelogs.
+Lighter, with fixes.
 
-- Every version now shows just a few short lines
-- The wrong label on released versions is gone
-- Notes for an available update are short too
+- App script is a quarter smaller
+- Retries when started without internet
+- Grids hide Shorts and watched videos
+- SponsorBlock misses fewer sponsors
+- Caption look kept, shorter changelogs

@@ -95,6 +95,14 @@ describe('YTArk guide entry', () => {
     assert.deepEqual(titlesOf(parsed), ['Home', 'Subscriptions', 'History', 'Search', 'YTArk Settings']);
   });
 
+  it('hands YouTube a guide it cannot arrange exactly as it came', () => {
+    const { warn } = console; const warnings = []; console.warn = (...args) => warnings.push(args[0]);
+    try {
+      const odd = JSON.parse(JSON.stringify({ items: [{ guideSectionRenderer: { items: [null, { guideEntryRenderer: { navigationEndpoint: null } }] } }] }));
+      assert.ok(odd.items[0].guideSectionRenderer.items.length >= 1, 'the app still gets its guide');
+    } finally { console.warn = warn; }
+  });
+
   it('does not touch guides without a guide section', () => {
     assert.doesNotThrow(() => {
       JSON.parse(JSON.stringify({ items: [] }));

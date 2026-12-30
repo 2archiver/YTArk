@@ -240,6 +240,8 @@ const defaultConfig = {
   ytSettingsLayout: { order: [], hidden: [], pinned: [], hiddenRows: [] },
   // Sections detected on the native YouTube Settings page (no account data).
   ytSettingsCatalog: null,
+  // The caption style chosen in YouTube's own menu, or null (features/captionStyle.js).
+  captionStyle: null,
   // "What's new" bookkeeping, stored by version only.
   lastSeenVersion: '',
   whatsNewVersion: '',
@@ -302,6 +304,9 @@ const SANITIZERS = {
   },
   ytSettingsCatalog(value) {
     return isPlainObject(value) && Array.isArray(value.categories) ? value : null;
+  },
+  captionStyle(value) {
+    return isPlainObject(value) ? value : null;
   },
   sponsorBlockManualSkips(value, fallback) {
     return Array.isArray(value) ? uniqueStrings(value, 20, 40) : cloneValue(fallback);

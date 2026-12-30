@@ -81,3 +81,61 @@ test('a tile without a select command or a tab without content does not stop the
   assert.ok(tab.tabRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents[0].shelfRenderer.content.horizontalListRenderer.items[0].tileRenderer.onLongPressCommand);
   configWrite('sortSubscriptionsByAlphabet', false);
 });
+
+const watchedLockup = (id, percent) => ({ lockupViewModel: { contentType: 'LOCKUP_CONTENT_TYPE_VIDEO', contentId: id,
+  contentImage: { thumbnailViewModel: { image: { sources: [{ url: 'https://i.ytimg.com/x.jpg' }] },
+    overlays: [{ thumbnailBottomOverlayViewModel: { progressBar: { thumbnailOverlayProgressBarViewModel: { startPercent: percent } } } }] } } } });
+const nameOf = item => item.tileRenderer?.contentId || item.lockupViewModel?.contentId;
+const gridPage = items => ({ contents: { tvBrowseRenderer: { content: { tvSurfaceContentRenderer: { content: { gridRenderer: { items } } } } } } });
+const gridNames = items => JSON.parse(nativeStringify(gridPage(items)))
+  .contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.gridRenderer.items.map(nameOf);
+
+test('watched videos are hidden in both kinds of tile, in grids and in rows that load later', () => {
+  configWrite('hideWatchedVideosPages', ['home']);
+  configWrite('hideWatchedVideosThreshold', 80);
+  configWrite('enableHideWatchedVideos', true);
+  const mixed = () => [watched('seen', 95), watchedLockup('seen too', 90), watchedLockup('started', 20), tile('new')];
+  assert.deepEqual(receive(home([row(mixed())]))[0].shelfRenderer.content.horizontalListRenderer.items.map(nameOf), ['started', 'new']);
+  assert.deepEqual(gridNames(mixed()), ['started', 'new']);
+  assert.deepEqual(JSON.parse(nativeStringify({ continuationContents: { gridContinuation: { items: mixed() } } }))
+    .continuationContents.gridContinuation.items.map(nameOf), ['started', 'new']);
+  assert.deepEqual(gridNames([watched('a', 95), watched('b', 99)]), ['a', 'b'], 'a page is never emptied: it could not load any further');
+  configWrite('enableHideWatchedVideos', false);
+  assert.equal(gridNames(mixed()).length, 4);
+});
+
+test('a row with everything hidden goes away, unless more can load into it', () => {
+  configWrite('enableHideWatchedVideos', true);
+  const seen = (id, extra) => ({ shelfRenderer: { content: { horizontalListRenderer: { items: [watched(id, 95)], ...extra } } } });
+  const rows = receive(home([seen('a'), row([tile('b')]), seen('c', { continuations: [{ nextContinuationData: {} }] }), row([])]));
+  assert.deepEqual(rows.map(ids), [['b'], [], []], 'the row that can load more and the one that came empty stay');
+  configWrite('enableHideWatchedVideos', false);
+});
+
+test('Shorts off covers grids too', () => {
+  const short = tile('short'); short.tileRenderer.onSelectCommand = { reelWatchEndpoint: { videoId: 'short' } };
+  assert.deepEqual(gridNames([short, tile('a')]), ['short', 'a']);
+  configWrite('enableShorts', false);
+  assert.deepEqual(gridNames([short, tile('a')]), ['a']);
+  configWrite('enableShorts', true);
+});
+
+test('one step that fails does not take the others with it, and is reported once', () => {
+  const warnings = []; const { warn } = console; console.warn = (...args) => warnings.push(args[0]);
+  try {
+    // The up-next list is not a list: that step throws. The channel button comes after it.
+    const response = () => JSON.parse(nativeStringify({
+      adPlacements: [1],
+      contents: {
+        singleColumnWatchNextResults: { pivot: { sectionListRenderer: {} } },
+        tvBrowseRenderer: { content: { tvSurfaceContentRenderer: { header: { channelHeaderRenderer: { title: {}, buttons: [] } } } } },
+      },
+      playerOverlays: { playerOverlayRenderer: {} },
+    }));
+    const parsed = response(); response();
+    assert.deepEqual(parsed.adPlacements, []);
+    assert.deepEqual(parsed.playerOverlays.playerOverlayRenderer.timelyActionRenderers, []);
+    assert.equal(parsed.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.buttons.length, 1);
+    assert.deepEqual(warnings, ['[YTArk] "up next" could not be applied to a response:']);
+  } finally { console.warn = warn; }
+});

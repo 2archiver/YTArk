@@ -7,11 +7,7 @@ if (window.location.hostname === 'localhost') {
 }
 import "./features/userAgentRetirement.js";
 import "./features/appVersion.js";
-import "whatwg-fetch";
-import "core-js/proposals/object-getownpropertydescriptors";
-
 import './translations/index.js'
-import "./domrect-polyfill";
 import "./features/adblock.js";
 import "./features/sponsorblock.js";
 import "./features/premiumBranding.js";
@@ -21,6 +17,7 @@ import "./ui/theme.js";
 import "./ui/settings.js";
 import "./ui/disableWhosWatching.js";
 import "./features/moreSubtitles.js";
+import "./features/captionStyle.js";
 import "./features/pictureInPicture.js";
 import "./features/preferredVideoQuality.js";
 import "./features/videoQueuing.js";

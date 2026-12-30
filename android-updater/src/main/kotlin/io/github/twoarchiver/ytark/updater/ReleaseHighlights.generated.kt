@@ -4,7 +4,7 @@ package io.github.twoarchiver.ytark.updater
 object ReleaseHighlights {
     const val FALLBACK = "No short highlights available for this version."
     private val summaries = mapOf(
-        "5.1.1" to "Short, easy to read changelogs.",
+        "5.2.0" to "Lighter, with fixes.",
         "5.1.0" to "Themes work again, faster start.",
         "5.0.0" to "No banner ad on Home, lighter glass.",
         "4.7.0" to "Home ads stay blocked, plus fixes.",
@@ -48,7 +48,7 @@ object ReleaseHighlights {
         "2.0.2-personal.14" to "The very first build."
     )
     private val details = mapOf(
-        "5.1.1" to "• Every version now shows just a few short lines\n• The wrong label on released versions is gone\n• Notes for an available update are short too",
+        "5.2.0" to "• App script is a quarter smaller\n• Retries when started without internet\n• Grids hide Shorts and watched videos\n• SponsorBlock misses fewer sponsors\n• Caption look kept, shorter changelogs",
         "5.1.0" to "• Liquid Glass and OLED Black work again\n• Who's watching asks after a minute away\n• Who's watching also asks after a force stop\n• Faster startup, now on by default\n• Bigger app icon and TV banner, no more clock",
         "5.0.0" to "• The sponsored banner on Home is gone\n• More kinds of ads are blocked everywhere\n• Liquid Glass is one switch and does less work\n• Hide Shorts also covers the new Home layout\n• Hide watched videos really turns off now",
         "4.7.0" to "• Home ads stay blocked as you scroll\n• No more empty rows where ads used to be\n• The Speed row opens YTArk's speed menu again\n• Hiding Shorts no longer skips the next row",

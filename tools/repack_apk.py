@@ -9,7 +9,8 @@ What it does (per APK):
   3. Patch apktool.yml: new versionCode / versionName
   4. Binary-patch the userscript URL inside lib/*/*.so
      (same-host jsDelivr URL, same byte length, zero-padded query —
-      keeps the CSP allowlist in the same .so valid)
+      keeps the CSP allowlist in the same .so valid), and replace the launch
+     check next to it with tools/launch_check.js, also at the same length
   5. apktool build
   6. Re-zip with lib/*.so AND resources.arsc stored uncompressed
      (extractNativeLibs=false + targetSdk 30+ requirements)
@@ -45,6 +46,14 @@ import zipfile
 # ---------------------------------------------------------------------------
 
 OLD_SCRIPT_URL = b"https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js?v="
+
+# The same function adds an inline script that checks jsDelivr for TizenTube's
+# file at every launch and shows a message about TizenTube when that fails.
+# tools/launch_check.js takes its place: same length, padded with spaces.
+OLD_LAUNCH_CHECK_START = b"\n      const errMsg = 'JSDelivr is not reachable, TizenTube userscript will not be loaded."
+OLD_LAUNCH_CHECK_LENGTH = 686
+OLD_LAUNCH_CHECK_SHA256 = "aa3439ed17fc84d273f6fe1fa1d988132327d927c8d8020d714f4bcab9d9f10c"
+
 OLD_PACKAGE = "io.gh.reisxd.tizentube.cobalt"
 OLD_LABEL = "TizenTube"  # literal in the manifest template's application tag
 
@@ -113,6 +122,40 @@ def patch_script_url(decoded_dir: str, script_url: str) -> int:
             f"OLD_SCRIPT_URL against the base APK's libchrobalt.so.")
     print(f"    total: {total} occurrence(s) patched")
     return total
+
+
+def launch_check() -> bytes:
+    """tools/launch_check.js without comments and indentation, padded to fit."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "launch_check.js")
+    with open(path, encoding="utf-8") as fh:
+        lines = [line.strip() for line in fh]
+    script = "\n".join(line for line in lines if line and not line.startswith("//")).encode("ascii")
+    if len(script) > OLD_LAUNCH_CHECK_LENGTH:
+        raise SystemExit(f"ERROR: tools/launch_check.js is {len(script)} bytes, "
+                         f"must be <= {OLD_LAUNCH_CHECK_LENGTH}.")
+    return script.ljust(OLD_LAUNCH_CHECK_LENGTH, b" ")
+
+
+def replace_launch_check(library: bytes) -> bytes:
+    """Swap the one pinned launch check in libchrobalt.so; refuse anything else."""
+    start = library.find(OLD_LAUNCH_CHECK_START)
+    end = start + OLD_LAUNCH_CHECK_LENGTH
+    if start < 0 or library.count(OLD_LAUNCH_CHECK_START) != 1:
+        raise SystemExit("ERROR: the pinned launch check was not found exactly once in the Cobalt library.")
+    if hashlib.sha256(library[start:end]).hexdigest() != OLD_LAUNCH_CHECK_SHA256 or library[end:end + 1] != b"\0":
+        raise SystemExit("ERROR: the launch check in the Cobalt library changed; inspect upstream before patching.")
+    return library[:start] + launch_check() + library[end:]
+
+
+def patch_launch_check(decoded_dir: str) -> None:
+    libraries = glob.glob(os.path.join(decoded_dir, "lib", "*", "libchrobalt.so"))
+    if len(libraries) != 1:
+        raise SystemExit("ERROR: expected exactly one libchrobalt.so to patch.")
+    with open(libraries[0], "rb") as fh:
+        data = replace_launch_check(fh.read())
+    with open(libraries[0], "wb") as fh:
+        fh.write(data)
+    print("[*] Replaced the built-in TizenTube launch check with tools/launch_check.js")
 
 
 # ---------------------------------------------------------------------------
@@ -680,12 +723,14 @@ def verify_preserved_native_and_dex(base_apk: str, rebuilt_apk: str,
     changed_native = []
     for name, original in base_native.items():
         expected = original.replace(OLD_SCRIPT_URL, replacement)
+        if name.endswith("/libchrobalt.so"):
+            expected = replace_launch_check(expected)
         replaced_count += original.count(OLD_SCRIPT_URL)
         if rebuilt_native[name] != expected:
             changed_native.append(name)
     if changed_native:
         raise SystemExit(
-            "ERROR: repacking changed native libraries beyond the exact userscript URL replacement: "
+            "ERROR: repacking changed native libraries beyond the userscript URL and the launch check: "
             + ", ".join(sorted(changed_native)))
     expected_abi = ARCHITECTURES[architecture]
     cobalt_library = f"lib/{expected_abi}/libchrobalt.so"
@@ -699,7 +744,7 @@ def verify_preserved_native_and_dex(base_apk: str, rebuilt_apk: str,
             raise SystemExit(f"ERROR: repacking changed or removed upstream DEX file {name}.")
     if not rebuilt_dex or not set(base_dex).issubset(rebuilt_dex):
         raise SystemExit("ERROR: rebuilt APK is missing an upstream DEX payload.")
-    print(f"[*] Verified upstream native libraries (only the fixed-length userscript URL changed) "
+    print(f"[*] Verified upstream native libraries (only the userscript URL and the launch check changed, same length) "
           f"and byte-identical DEX payloads for {architecture}.")
 
 
@@ -717,6 +762,7 @@ def repack(args) -> None:
 
     normalize_android_namespace(decoded)
     patch_script_url(decoded, args.script_url)
+    patch_launch_check(decoded)
     debug_dump_manifest(os.path.join(decoded, "AndroidManifest.xml"))
     patch_manifest(decoded, args.app_id, args.app_name,
                    version_code=args.version_code,
